@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./d-home.css";
 import { siteUrl, siteTitle, siteDescription, ogImage } from "./content/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: siteTitle, template: "%s | 大橙子🍊" },
+  title: { default: siteTitle, template: "%s | 心想世程" },
   description: siteDescription,
   icons: { icon: `${siteUrl}/favicon.svg`, shortcut: `${siteUrl}/favicon.svg` },
   alternates: { types: { "application/rss+xml": `${siteUrl}/feed.xml` } },

@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>换一把尺子 · 长尾效应与个人生态位</title>
+<meta name="description" content="一个关于长尾效应与个人生态位的互动小样：同一批生态位，换一把尺子，你就从第 63 位变到第 1 位。">
+<style>
+:root{
+  --paper:#f0e8d5; --paper2:#f8f1df; --ink:#171811; --dim:#776e5b;
+  --line:#c9bda2; --red:#cc4a22; --teal:#1c5d56; --gold:#d8a43a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink); background:var(--paper);
+  font-family:"PingFang SC","Hiragino Sans GB",-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(ellipse at 85% 0%, rgba(255,255,255,.55), transparent 45%);
+  background-attachment:fixed;
+}
+body:after{
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.22; z-index:50;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.35'/></svg>");
+  mix-blend-mode:multiply;
+}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.serif{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif}
+.mono{font-family:"SFMono-Regular",Menlo,"Courier New",monospace;letter-spacing:.08em}
+
+/* masthead */
+.mast{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid var(--ink);padding:16px 0 14px;font-size:12px;letter-spacing:.12em}
+.mast .brand{font-weight:700;letter-spacing:.2em;white-space:nowrap}
+.mast .meta span{margin-left:18px;color:var(--dim)}
+
+/* hero */
+.hero{min-height:88vh;display:flex;flex-direction:column;justify-content:center;position:relative;padding:70px 0 50px}
+.kicker{font-size:12px;letter-spacing:.24em;color:var(--red);margin:0 0 28px;font-weight:700}
+h1{font-size:clamp(82px,15vw,206px);line-height:.88;letter-spacing:-.045em;margin:0;font-weight:900}
+h1 em{font-style:normal;color:var(--red)}
+h1 .period{color:var(--ink)}
+.lede{font-size:clamp(20px,2.4vw,30px);line-height:1.55;margin:44px 0 0;max-width:620px;letter-spacing:-.01em}
+.lede b{font-weight:600;background:linear-gradient(transparent 62%, var(--gold) 62%);padding:0 2px}
+.hero-bottom{margin-top:70px;display:flex;align-items:center;gap:22px;font-size:12px;letter-spacing:.12em;color:var(--dim)}
+.ruler{flex:1;height:26px;position:relative;background:
+  repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 12px) bottom/100% 10px no-repeat,
+  repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px 60px) bottom/100% 20px no-repeat;
+  border-bottom:1px solid var(--ink);opacity:.55}
+.arrow{animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(4px)}}
+
+/* sections */
+section.experiment{margin:120px 0 0;padding-top:8px}
+.exp-head{display:flex;gap:28px;align-items:flex-start;border-top:1.5px solid var(--ink);padding-top:24px}
+.num{font-size:clamp(64px,9vw,118px);line-height:.85;font-weight:900;letter-spacing:-.06em;font-family:"Songti SC",serif;color:transparent;-webkit-text-stroke:1.4px var(--ink);flex:none}
+.mini{margin:0 0 10px;font-size:12px;letter-spacing:.2em;color:var(--red);font-weight:700}
+h2{font-family:"Songti SC","STSong",serif;font-size:clamp(38px,5.7vw,76px);line-height:1.04;letter-spacing:-.035em;margin:0;font-weight:900}
+.exp-intro{font-size:19px;line-height:1.85;max-width:760px;margin:36px 0 34px;margin-left:calc(clamp(64px,9vw,118px) + 28px);color:#2c2d24}
+.exp-intro b{font-weight:700}
+
+/* chart */
+.chart-card{background:var(--paper2);border:1.5px solid var(--ink);box-shadow:9px 9px 0 var(--ink);position:relative}
+.chart-bar{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding:14px 18px;flex-wrap:wrap}
+.switch{display:flex;gap:10px;flex-wrap:wrap}
+.switch button{border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:10px 16px 9px;font-size:15px;font-weight:600;cursor:pointer;text-align:left;font-family:inherit;line-height:1.25;transition:background .25s,color .25s}
+.switch button .sub{display:block;font-size:11px;font-weight:400;letter-spacing:.02em;opacity:.62;margin-top:3px}
+.switch button:hover{background:rgba(23,24,17,.08)}
+.switch button.on{background:var(--ink);color:var(--paper)}
+.switch button.on .sub{opacity:.72}
+.switch button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.axis-note{font-size:12px;letter-spacing:.08em;color:var(--dim);white-space:nowrap}
+.chart-wrap{position:relative;padding:2px 4px 0}
+#chart{display:block;width:100%;height:auto}
+#chart .dot{cursor:pointer;transition:transform 1.05s cubic-bezier(.2,.82,.22,1)}
+#chart .dot circle{transition:fill .4s,stroke .4s,stroke-width .4s}
+#chart .dot:hover circle.body{stroke:var(--ink);stroke-width:2}
+#chart .dot text{font-family:"PingFang SC",sans-serif;pointer-events:none}
+#chart .dot.youtag circle.ring{animation:pulse 2.6s ease-in-out infinite}
+@keyframes pulse{50%{stroke-opacity:.25}}
+.tip{position:absolute;top:14px;right:14px;max-width:270px;background:var(--ink);color:var(--paper);padding:14px 16px 13px;font-size:13px;line-height:1.6;opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;pointer-events:none;z-index:5}
+.tip.on{opacity:1;transform:translateY(0)}
+.tip b{display:block;font-size:15px;margin-bottom:4px}
+.tip small{display:block;color:#bfb8a3;letter-spacing:.03em}
+.chart-foot{display:grid;grid-template-columns:minmax(118px,auto) 1fr minmax(118px,auto);border-top:1px solid var(--line);align-items:stretch}
+.rankbox{padding:16px 20px;border-left:1px solid var(--line);transition:background .4s}
+.rankbox:first-child{border-left:0;border-right:1px solid var(--line)}
+.rb-label{font-size:12px;letter-spacing:.06em;color:var(--dim)}
+.rb-value{font-family:"Songti SC",serif;font-size:44px;line-height:1.15;font-weight:900;letter-spacing:-.04em;white-space:nowrap}
+.rb-value span:last-child{font-size:14px;font-weight:400;color:var(--dim);letter-spacing:0;margin-left:3px}
+.verdict{margin:0;padding:18px 22px;font-size:16px;line-height:1.7;display:flex;align-items:center}
+.rankbox.active{background:rgba(204,74,34,.12)}
+.rankbox.active .rb-label{color:var(--red)}
+.chart-note{font-size:12px;color:var(--dim);margin:16px 0 0;letter-spacing:.01em}
+
+/* insight pullquote */
+.insight{margin:52px 0 0;display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:28px 0}
+.insight p{margin:0;font-size:clamp(18px,2vw,25px);line-height:1.5;font-family:"Songti SC",serif}
+.insight p:last-child{text-align:right}
+.insight .swap{font-size:12px;letter-spacing:.15em;color:var(--dim);border:1px solid var(--line);border-radius:50%;padding:15px 10px;white-space:nowrap}
+
+/* multiplier */
+.mult-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:44px;margin-top:44px;align-items:start}
+.mult-copy p{font-size:17px;line-height:1.85;margin:0 0 16px;max-width:480px}
+.mult-copy .q{font-family:"Songti SC",serif;font-size:24px;line-height:1.5;margin-top:30px;padding-left:16px;border-left:3px solid var(--red)}
+.calc{background:var(--paper2);border:1.5px solid var(--ink);box-shadow:9px 9px 0 var(--ink);padding:24px 26px 22px}
+.slider-row{padding:10px 0 14px;border-bottom:1px dashed var(--line)}
+.slider-row:last-of-type{border-bottom:0}
+.slider-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.slider-head label{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.slider-head output{font-family:"Songti SC",serif;font-size:30px;font-weight:900;line-height:1}
+.slider-desc{font-size:12px;color:var(--dim);margin:2px 0 6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--red);border:2px solid var(--ink);margin-top:-10px}
+input[type=range]:focus-visible{outline:2px solid var(--teal);outline-offset:4px}
+.slider-row.low .slider-head label{color:var(--red)}
+.slider-row.low .slider-head output{color:var(--red)}
+.slider-row.low::after{content:"最短板";font-size:11px;letter-spacing:.1em;color:var(--red)}
+.calc-result{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-top:18px;border-top:1.5px solid var(--ink);padding-top:16px}
+.calc-num{font-family:"Songti SC",serif;font-size:clamp(80px,10vw,122px);line-height:.82;font-weight:900;letter-spacing:-.06em}
+.calc-num small{font-size:16px;font-weight:400;letter-spacing:0;color:var(--dim)}
+.calc-formula{font-size:13px;color:var(--dim);text-align:right;line-height:1.8;padding-bottom:6px}
+.calc-formula b{display:block;color:var(--ink);font-size:15px}
+.calc-verdict{font-size:15px;line-height:1.6;margin:14px 0 0;min-height:3.2em}
+.calc-foot{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.reset{border:0;background:none;padding:0;font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:var(--dim)}
+.reset:hover{color:var(--ink)}
+
+/* closing */
+.closing{margin:140px 0 0;border-top:1.5px solid var(--ink);padding:58px 0 20px;text-align:center}
+.closing .big{font-family:"Songti SC",serif;font-size:clamp(34px,5.2vw,70px);line-height:1.25;letter-spacing:-.03em;margin:0;font-weight:900}
+.closing .big em{font-style:normal;color:var(--red)}
+.closing .small{font-size:14px;color:var(--dim);line-height:1.9;margin:26px auto 0;max-width:620px}
+footer{border-top:1px solid var(--line);margin-top:46px;padding:22px 0 60px;font-size:12px;line-height:1.9;color:var(--dim)}
+footer .cols{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+footer p{margin:0;max-width:560px}
+@media (max-width:820px){
+  .wrap{padding:0 18px}
+  .exp-intro{margin-left:0}
+  .exp-head{gap:16px}
+  .chart-foot{grid-template-columns:1fr 1fr}
+  .chart-foot .verdict{grid-column:1/-1;order:3;border-top:1px solid var(--line);min-height:0}
+  .rankbox:first-child{border-right:1px solid var(--line)}
+  .rankbox{min-width:0}
+  .rb-value{font-size:36px}
+  .insight{grid-template-columns:1fr;gap:10px}
+  .insight .swap{justify-self:start;width:max-content;max-width:100%}
+  .mast{font-size:10px;letter-spacing:.07em}
+  .mast .meta span{margin-left:8px}
+  .insight p:last-child{text-align:left}
+  .mult-grid{grid-template-columns:1fr;gap:24px}
+  .axis-note{width:100%}
+  .switch{width:100%}
+  .switch button{flex:1}
+  .chart-card{box-shadow:5px 5px 0 var(--ink)}
+  .calc{box-shadow:5px 5px 0 var(--ink)}
+  .tip{position:static;max-width:none;opacity:1;transform:none;background:var(--paper);color:var(--ink);border-top:1px solid var(--line);padding:12px 18px;font-size:12px}
+  .tip small{color:var(--dim)}
+  .chart-wrap{padding:0}
+  .hero{min-height:78vh}
+}
+@media (prefers-reduced-motion:reduce){
+  #chart .dot{transition:none}
+  #chart .dot.youtag circle.ring{animation:none}
+  .arrow{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div class="brand">CREATIVE APP LAB</div>
+    <div class="meta mono">自由创意探索 001<span>2026.12.19</span></div>
+  </header>
+
+  <section class="hero" id="top">
+    <p class="kicker mono">LONG TAIL × PERSONAL NICHE</p>
+    <h1 class="serif">换一把<br><em>尺子</em><span class="period">。</span></h1>
+    <p class="lede">长尾不是一条尾巴。<br>它是一条你<b>还没用过的坐标轴</b>。</p>
+    <div class="hero-bottom">
+      <span class="mono">往下，做两个小实验</span>
+      <div class="ruler" aria-hidden="true"></div>
+      <span class="arrow" aria-hidden="true">↓</span>
+    </div>
+  </section>
+
+  <section class="experiment" id="exp1">
+    <div class="exp-head">
+      <div class="num" aria-hidden="true">01</div>
+      <div>
+        <p class="mini">坐标实验</p>
+        <h2>同一批点，<br>换一把尺子。</h2>
+      </div>
+    </div>
+    <p class="exp-intro">这里排着 78 个<strong>示意的</strong>个人生态位。先按<b>热度</b>看——一条很长的尾巴，你在第 63 位。再换<b>匹配度</b>：同一批点、同一个人，只是换了一把尺子。</p>
+
+    <div class="chart-card">
+      <div class="chart-bar">
+        <div class="switch" role="group" aria-label="切换排序坐标">
+          <button id="btnHeat" type="button" aria-pressed="true">按热度排 <span class="sub">所有人抢同一条跑道</span></button>
+          <button id="btnMatch" type="button" aria-pressed="false">按匹配度排 <span class="sub">每个空位只属于一个人</span></button>
+        </div>
+        <div class="axis-note" id="axisNote">横轴 · 热度排名 →</div>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        <svg id="chart" viewBox="0 0 1000 520" role="img" aria-label="78 个示意生态位在不同坐标下的排名图">
+          <g id="grid"></g>
+          <g id="dots"></g>
+        </svg>
+        <div class="tip" id="tip" aria-hidden="true"></div>
+      </div>
+      <div class="chart-foot">
+        <div class="rankbox" id="boxHeat">
+          <div class="rb-label">你 · 热度排名</div>
+          <div class="rb-value"><span id="rankHeat">63</span><span>/ 78</span></div>
+        </div>
+        <p class="verdict" id="verdict">按热度排，你坐在尾巴的中段：第 63 位。很少有人翻到这里。</p>
+        <div class="rankbox" id="boxMatch">
+          <div class="rb-label">你 · 匹配度排名</div>
+          <div class="rb-value"><span id="rankMatch">1</span><span>/ 78</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="chart-note">示意数据，不是市场调研。大小＝热度；圆圈描边＝你。悬停或点按任意一点，看看它是谁。</p>
+
+    <div class="insight">
+      <p>在热度的尺子上，<br>你是第 63 名。</p>
+      <div class="swap mono">换了把尺子</div>
+      <p>在匹配的尺子上，<br>你是唯一的第一名。</p>
+    </div>
+  </section>
+
+  <section class="experiment" id="exp2">
+    <div class="exp-head">
+      <div class="num" aria-hidden="true">02</div>
+      <div>
+        <p class="mini">乘数实验</p>
+        <h2>生态位，<br>是一道乘法。</h2>
+      </div>
+    </div>
+
+    <div class="mult-grid">
+      <div class="mult-copy">
+        <p>热度讲的是「有多少人经过」。<br>生态位讲的是「你是不是那个只能由你来回答的问题」。</p>
+        <p>它不是一个分数，而是三个因子的乘积：<br><b>差异度</b>——别人不愿做、做不了或没想到的；<br><b>可寻性</b>——需要你的人，找得到你；<br><b>持续性</b>——你愿不愿意做够久。</p>
+        <p class="q">乘法没有补考：<br>任何一项接近 0，另外两项就再大也乘不出来。</p>
+      </div>
+
+      <div class="calc">
+        <div class="slider-row" id="rowD">
+          <div class="slider-head"><label for="sD">差异度</label><output id="oD" for="sD">62</output></div>
+          <div class="slider-desc">你拥有、而别人不愿或不能提供的那一部分</div>
+          <input id="sD" type="range" min="0" max="100" value="62" step="1">
+        </div>
+        <div class="slider-row" id="rowF">
+          <div class="slider-head"><label for="sF">可寻性</label><output id="oF" for="sF">48</output></div>
+          <div class="slider-desc">需要你的人，能不能在合适的地方找到你</div>
+          <input id="sF" type="range" min="0" max="100" value="48" step="1">
+        </div>
+        <div class="slider-row" id="rowT">
+          <div class="slider-head"><label for="sT">持续性</label><output id="oT" for="sT">70</output></div>
+          <div class="slider-desc">你能不能在这条窄缝里，做够久</div>
+          <input id="sT" type="range" min="0" max="100" value="70" step="1">
+        </div>
+
+        <div class="calc-result">
+          <div class="calc-num"><span id="strength">21</span><small> / 100</small></div>
+          <div class="calc-formula">
+            <b>差异度 × 可寻性 × 持续性</b>
+            62 × 48 × 70 ÷ 10,000 = 21
+          </div>
+        </div>
+        <p class="calc-verdict" id="calcVerdict">还在成形。把最短板抬高，比把最长板再加 10 分更值钱。</p>
+        <div class="calc-foot">
+          <span class="mini" style="color:var(--dim)">拖一拖，试试看</span>
+          <button class="reset" id="resetAll" type="button">重置这场小实验</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <p class="big">长尾不欠你一个答案。<br>它只问你：<em>你是谁的第一？</em></p>
+    <p class="small">长尾不是「小众」的同义词。它是说，当坐标不止一个时，<br>总有一格，是只有你能站上去的。先别急着变小，先找到那把正确的尺子。</p>
+  </section>
+
+  <footer>
+    <div class="cols">
+      <p><b>资料来源</b><br>Chris Anderson, <i>The Long Tail</i>, Wired, 2004；<i>The Long Tail</i>, 2006.<br>G. E. Hutchinson, Concluding remarks (the n-dimensional niche hypervolume), 1957.<br>本页为创意小样；全部数字为示意，不对应真实市场。</p>
+      <p><b>给读到这里的人</b><br>这是一张可以离线打开的单一 HTML 文件：没有外链、没有追踪、没有请求。所有状态都只留在这一页里。<br>2026-12-19 · Creative App Lab · 自由创意探索 001</p>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var NAMES = ["为老城录声音散步地图","给县城少年讲专业选择","用方言读古诗","给旧书铺写绝版书导读","修复老照片的颜色","为社区剧团做音效","记一座城市的鸟历","为失语老人做回忆录","手绘消失中的店铺地图","给陶瓷作坊写英文图录","昆虫标本的显微摄影","古籍虫洞的修复笔记","为地方戏做双语字幕","城市夜空的光污染档案","给罕见病家庭写保险信","记录一座桥的拆除","整理小餐馆的祖传菜谱","用声音给博物馆做导览","给乡镇卫生院做用药卡","为盲人描述一部电影","给养蜂人写花期表","记录外婆家的节气","为社区花园编植物志","用积木搭古镇建筑","为独立咖啡店写烘豆笔记","替木匠整理榫卯图谱","给流浪猫做绝育地图","为夜班司机读诗","整理一套家乡谚语","给盲校做触觉地图","给山里学校做天文课","给渔民记潮汐歌谣","为小剧场画海报","给老照相馆整理底片","为菜市场写人的故事","做二十四节气的餐桌","给古树做编号与传记","记录夜市摊主的方言","为孤独症儿童画社交卡","给傩戏面具做三维扫描","把族谱翻译成时间线","教老人用手机拍照","给盲道做行走测评","给县医院做就医指引","为社区图书角选书","给裁缝铺写西服小史","为城中村画导航图","给餐馆做剩菜互助","建一座无人认领的旧信馆","给地铁站写声音标签","给屋顶菜园写种植月历","为小学做一座昆虫旅馆","给老澡堂写口述史","替修表匠拍慢镜头","为乡镇邮局做邮票图鉴","给河堤做四季观察日记","为独居老人做用药闹钟","给旧公交车写路线故事","为婚礼做一本方言手册","给植物园画香气地图","替面馆写一碗面的地理","为夜骑者画安全路线","给二手书做消毒与修补","为老街写店铺招牌集","给农场做观星约会","做一把家乡土壤的颜色","为聋人做剧场振动字幕","给菜摊写时令提醒","为皮影戏做数字存档","替凉茶铺写草药便签","给山村做一条声音明信片","为社区修一台旧收音机","给夜市写卫生小指南","为写作者做资料索引","给老衣柜做一件修缮","为河岸捡拾物做标本","给小镇图书馆做盲盒","替糕饼铺写节气味历"];
+  var N = NAMES.length;
+  var YOU = NAMES.indexOf("为老城录声音散步地图");
+  if (YOU < 0) YOU = 0;
+
+  // 确定性伪随机：页面每次打开都是同一张图
+  function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261219);
+
+  var items = NAMES.map(function(name, i){
+    return { i:i, name:name, heatRank: i+1, match: Math.round(28 + rnd()*62), matchRank: 0 };
+  });
+  // 把「你」的热度排名放到第 63 位（晚点再精确定位）
+  var youRankTarget = 63;
+  var swapAt = 0;
+  for (var k=0;k<N;k++) if (items[k].i === YOU) swapAt = k;
+  var tmp = items[YOU].heatRank; items[YOU].heatRank = items[youRankTarget-1].heatRank; items[youRankTarget-1].heatRank = tmp;
+  items.forEach(function(it){ it.heat = Math.pow(it.heatRank, -1.15); });
+  var heatMax = 0; items.forEach(function(it){ if (it.heat>heatMax) heatMax=it.heat; });
+  var heatSum = 0; items.forEach(function(it){ heatSum += it.heat; });
+  items.forEach(function(it){ it.heatNorm = it.heat / heatMax; it.heatShare = it.heat / heatSum * 100; });
+  items[YOU].match = 97;
+  // 匹配度排名
+  var byMatch = items.slice().sort(function(a,b){ return b.match - a.match || a.i - b.i; });
+  byMatch.forEach(function(it, idx){ it.matchRank = idx+1; if (it.i === YOU) it._matchRank = idx+1; });
+
+  var svg = document.getElementById('chart');
+  var dotsG = document.getElementById('dots');
+  var gridG = document.getElementById('grid');
+  var NS = 'http://www.w3.org/2000/svg';
+  var mode = 'heat';
+
+  // 网格与基线
+  for (var g=0; g<4; g++){
+    var gl = document.createElementNS(NS,'line');
+    var gy = 112 + g*111;
+    gl.setAttribute('x1', 30); gl.setAttribute('x2', 975); gl.setAttribute('y1', gy); gl.setAttribute('y2', gy);
+    gl.setAttribute('stroke', '#c9bda2'); gl.setAttribute('stroke-width', 1); gl.setAttribute('stroke-dasharray', '2 7'); gl.setAttribute('opacity', .7);
+    gridG.appendChild(gl);
+  }
+  var base = document.createElementNS(NS,'line');
+  base.setAttribute('x1', 30); base.setAttribute('x2', 975); base.setAttribute('y1', 462); base.setAttribute('y2', 462);
+  base.setAttribute('stroke', '#171811'); base.setAttribute('stroke-width', 1.5); gridG.appendChild(base);
+
+  function xFor(rank){ return 48 + 904 * (rank-1) / (N-1); }
+  function yFor(scoreNorm){ return 450 - 322 * scoreNorm; }
+
+  var dotEls = [];
+  items.slice().sort(function(a,b){ return b.heat - a.heat; }).forEach(function(it){
+    var grp = document.createElementNS(NS,'g');
+    grp.setAttribute('class', 'dot' + (it.i===YOU ? ' youtag' : '') + (it.heatRank<=3 ? ' hot' : ''));
+    grp.setAttribute('data-i', it.i);
+    grp.setAttribute('tabindex', '0');
+    grp.setAttribute('role', 'img');
+    grp.setAttribute('aria-label', it.name + '；热度排名 ' + it.heatRank + '；匹配度 ' + it.match);
+
+    var halo = document.createElementNS(NS,'circle');
+    halo.setAttribute('class','halo'); halo.setAttribute('r', 0); halo.setAttribute('fill','none');
+    grp.appendChild(halo);
+
+    var c = document.createElementNS(NS,'circle');
+    c.setAttribute('class','body');
+    var r = it.i===YOU ? 7 : (2.6 + 10*Math.sqrt(it.heatNorm));
+    c.setAttribute('r', r.toFixed(1));
+    c.setAttribute('fill', it.heatRank <= 3 ? '#cc4a22' : '#8a8069');
+    c.setAttribute('fill-opacity', it.i===YOU ? 1 : .78);
+    grp.appendChild(c);
+
+    if (it.i===YOU){
+      var ring = document.createElementNS(NS,'circle');
+      ring.setAttribute('class','ring'); ring.setAttribute('r', 15); ring.setAttribute('fill','none');
+      ring.setAttribute('stroke','#1c5d56'); ring.setAttribute('stroke-width', 2.4);
+      grp.appendChild(ring);
+      var txt = document.createElementNS(NS,'text');
+      txt.setAttribute('x', 18); txt.setAttribute('y', -12);
+      txt.setAttribute('font-size', 23); txt.setAttribute('font-weight', 700); txt.setAttribute('fill', '#1c5d56');
+      txt.textContent = '你';
+      grp.appendChild(txt);
+    }
+    dotsG.appendChild(grp);
+    dotEls[it.i] = grp;
+
+    grp.addEventListener('pointerenter', function(){ showTip(it); });
+    grp.addEventListener('pointerleave', function(){ hideTip(); });
+    grp.addEventListener('pointerdown', function(e){ e.preventDefault(); showTip(it); });
+    grp.addEventListener('focus', function(){ showTip(it); });
+    grp.addEventListener('blur', function(){ hideTip(); });
+    grp.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); showTip(it); } });
+  });
+
+  var tip = document.getElementById('tip');
+  function showTip(it){
+    tip.innerHTML = '<b>' + it.name + '</b>' +
+      '<small>热度排名 ' + it.heatRank + ' / ' + N + '　匹配度 ' + it.match + ' 分（第 ' + it.matchRank + '）</small>' +
+      (it.i===YOU ? '<small style="color:#d8a43a">这就是「你」的坐标。</small>' : '');
+    tip.classList.add('on'); tip.setAttribute('aria-hidden','false');
+  }
+  function hideTip(){ tip.classList.remove('on'); tip.setAttribute('aria-hidden','true'); }
+
+  function place(){
+    items.forEach(function(it){
+      var rank = (mode === 'heat') ? it.heatRank : it.matchRank;
+      var score = (mode === 'heat') ? it.heatNorm : it.match/100;
+      var x = xFor(rank), y = yFor(score);
+      dotEls[it.i].style.transform = 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px)';
+    });
+  }
+
+  var btnH = document.getElementById('btnHeat'), btnM = document.getElementById('btnMatch');
+  var axisNote = document.getElementById('axisNote');
+  var verdict = document.getElementById('verdict');
+  var boxH = document.getElementById('boxHeat'), boxM = document.getElementById('boxMatch');
+  document.getElementById('rankHeat').textContent = items[YOU].heatRank;
+  document.getElementById('rankMatch').textContent = items[YOU].matchRank;
+
+  function setMode(next){
+    mode = next;
+    btnH.setAttribute('aria-pressed', String(mode==='heat'));
+    btnM.setAttribute('aria-pressed', String(mode==='match'));
+    btnH.classList.toggle('on', mode==='heat');
+    btnM.classList.toggle('on', mode==='match');
+    boxH.classList.toggle('active', mode==='heat');
+    boxM.classList.toggle('active', mode==='match');
+    axisNote.textContent = mode==='heat' ? '横轴 · 热度排名 →' : '横轴 · 匹配度排名 →';
+    if (mode==='heat'){
+      verdict.textContent = '按热度排，你坐在尾巴的中段：第 ' + items[YOU].heatRank + ' 位。很少有人翻到这里。';
+    } else {
+      var topOne = items.filter(function(x){return x.heatRank===1;})[0];
+      verdict.textContent = '按匹配度排，你在第 1 位：97 分。热度第 1 的「' + topOne.name + '」，在这里只排第 ' + topOne.matchRank + ' 位。';
+    }
+    place();
+    hideTip();
+  }
+  btnH.addEventListener('click', function(){ setMode('heat'); });
+  btnM.addEventListener('click', function(){ setMode('match'); });
+
+  // ---- multiplier ----
+  var sliders = { D: document.getElementById('sD'), F: document.getElementById('sF'), T: document.getElementById('sT') };
+  var outs = { D: document.getElementById('oD'), F: document.getElementById('oF'), T: document.getElementById('oT') };
+  var rows = { D: document.getElementById('rowD'), F: document.getElementById('rowF'), T: document.getElementById('rowT') };
+  var defaults = { D:62, F:48, T:70 };
+  var strengthEl = document.getElementById('strength');
+  var calcV = document.getElementById('calcVerdict');
+  var formula = document.querySelector('.calc-formula');
+  var formulaBase = formula.innerHTML;
+
+  function updateCalc(){
+    var d = +sliders.D.value, f = +sliders.F.value, t = +sliders.T.value;
+    var s = Math.round(d * f * t / 100); // 0-1000000 / 10000 = 0-100 → use /10000
+    s = Math.round(d * f * t / 10000);
+    outs.D.textContent = d; outs.F.textContent = f; outs.T.textContent = t;
+    strengthEl.textContent = s;
+    var minv = Math.min(d,f,t);
+    rows.D.classList.toggle('low', d===minv && minv < 40);
+    rows.F.classList.toggle('low', f===minv && minv < 40);
+    rows.T.classList.toggle('low', t===minv && minv < 40);
+    formula.innerHTML = '<b>差异度 × 可寻性 × 持续性</b>' + d + ' × ' + f + ' × ' + t + ' ÷ 10,000 = ' + s;
+    var msg;
+    if (d===0 || f===0 || t===0) msg = '答案是 0。乘法没有补考：只要有一项是真的零，其它两项再大也乘不出来。';
+    else if (minv < 25) msg = '被短板拖住了。先别加长最长的那一项——把 ' + (minv===d ? '差异度' : (minv===f ? '可寻性' : '持续性')) + ' 从 ' + minv + ' 抬高，最划算。';
+    else if (s < 20) msg = '还在成形。把最短板抬高，比把最长板再加 10 分更值钱。';
+    else if (s < 40) msg = '这是一个候选坐标。继续加长最短板，或者微调你正在服务的那一小群人。';
+    else msg = '站得住了。差异被需要，需要被看见，看见还在持续——这才叫生态位。';
+    calcV.textContent = msg;
+  }
+  Object.keys(sliders).forEach(function(k){
+    sliders[k].addEventListener('input', updateCalc);
+  });
+  function resetAll(){
+    sliders.D.value = defaults.D; sliders.F.value = defaults.F; sliders.T.value = defaults.T;
+    updateCalc(); setMode('heat');
+    window.scrollTo({top:0, behavior:'auto'});
+  }
+  document.getElementById('resetAll').addEventListener('click', resetAll);
+
+  place();
+  setMode('heat');
+  updateCalc();
+})();
+</script>
+</body>
+</html>
