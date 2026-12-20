@@ -1,7 +1,7 @@
 {
   "framework": null,
   "installCommand": "npm ci",
-  "buildCommand": "npm run build:preview",
+  "buildCommand": "node scripts/notion-discover.mjs",
   "outputDirectory": "out",
   "trailingSlash": true,
   "git": { "deploymentEnabled": { "main": false } },
