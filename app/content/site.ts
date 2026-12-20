@@ -1,4 +1,6 @@
-export const siteUrl = "https://xiaoshicheng168.github.io/dachengzi-journal";
+export const siteUrl = process.env.PAGES_TARGET === "root"
+  ? "https://xiaoshicheng.cn"
+  : "https://xiaoshicheng168.github.io/dachengzi-journal";
 export const siteName = "大橙子🍊";
 export const siteTitle = "大橙子🍊 | 把复杂的事讲清楚";
 export const siteDescription =
