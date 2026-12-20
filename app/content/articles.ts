@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fallbackFor, type ContentTypeKey } from "./modules";
+import { modules, contentTypes, fallbackFor, type ContentTypeKey } from "./modules";
 
 export type ArticleImage = { src: string; alt: string };
 
@@ -277,6 +277,25 @@ function loadMarkdownArticles(): Article[] {
 
 const merged = new Map(builtInArticles.map((article) => [article.slug, normalizeArticle(article)]));
 for (const article of loadMarkdownArticles()) merged.set(article.slug, article);
+type Candidate = Omit<Article, "blocks"> & { sections: { kind: string; text: string }[] };
+const candidates: Candidate[] = process.env.CANDIDATE_URL
+  ? JSON.parse(process.env.CANDIDATE_ARTICLES || "[]") : [];
+for (const { sections, ...item } of candidates) {
+  if (merged.has(item.slug)) throw Error("Duplicate candidate slug");
+  if (!modules.some(m => m.key === item.module) || !contentTypes.some(t => t.key === item.type))
+    throw Error("Invalid candidate classification");
+  if ((item.type === "design" && !item.cover) || (item.cover && !fs.existsSync(path.join(process.cwd(), "public", item.cover))))
+    throw Error("Missing candidate cover");
+  const blocks: ArticleBlock[] = sections.map(({kind, text}) => {
+    const safe = escapeHtml(text);
+    if (kind === "heading_2") return { heading: text, paragraphs: [] };
+    if (kind === "quote") return { quote: safe, paragraphs: [] };
+    if (kind === "bulleted_list_item") return { list: [safe], paragraphs: [] };
+    return { paragraphs: [safe] };
+  });
+  if (item.cover) blocks.unshift({ image: { src: item.cover, alt: item.title }, paragraphs: [] });
+  merged.set(item.slug, { ...item, blocks });
+}
 export const articles = Array.from(merged.values()).sort((a, b) => b.date.localeCompare(a.date));
 
 export function getArticle(slug: string) {

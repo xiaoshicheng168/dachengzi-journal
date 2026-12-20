@@ -1,6 +1,6 @@
-export const siteUrl = process.env.PAGES_TARGET === "root"
+export const siteUrl = process.env.CANDIDATE_URL || (process.env.PAGES_TARGET === "root"
   ? "https://xiaoshicheng.cn"
-  : "https://xiaoshicheng168.github.io/dachengzi-journal";
+  : "https://xiaoshicheng168.github.io/dachengzi-journal");
 export const siteName = "心想世程";
 export const siteTitle = "心想世程｜读一点世界，玩一点创意，做一点改变";
 export const siteDescription =
