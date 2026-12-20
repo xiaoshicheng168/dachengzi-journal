@@ -35,7 +35,7 @@ jobs:
       - run: npm ci
       - run: npm run build:pages
         env:
-          PAGES_TARGET: ${{ inputs.target || 'legacy' }}
+          PAGES_TARGET: ${{ inputs.target || 'root' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
