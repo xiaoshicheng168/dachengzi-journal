@@ -1,7 +1,7 @@
 export const profile = {
   email: "834455850@qq.com",
   wechat: "心想世程",
-  intro: ["我做医药渠道与招商，也写文章、上台演讲。", "这里有一线观察，也有我用 AI 做的小实验。"],
+  intro: ["我做医药渠道与招商，也写文章、上台演讲。", "在这里，分享一线观察和我用 AI 做的实验。"],
   portrait: "illustration" as "illustration" | "photo",
   portraits: { illustration: "/assets/library.webp", photo: "/assets/portrait.jpg" },
 };

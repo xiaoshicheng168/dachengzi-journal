@@ -302,6 +302,13 @@ for (const { sections, ...item } of candidates) {
   if (item.cover) blocks.unshift({ image: { src: item.cover, alt: item.title }, paragraphs: [] });
   merged.set(item.slug, { ...item, blocks });
 }
+// All public surfaces share this catalog, including Markdown overrides.
+for (const article of merged.values()) {
+  if (!modules.some(m => m.key === article.module) ||
+      /stock-trading|股票交易|私人量化|量化策略|交易复盘/i.test(JSON.stringify(article))) {
+    throw Error("Article outside the public catalog");
+  }
+}
 export const articles = Array.from(merged.values()).sort((a, b) => b.date.localeCompare(a.date));
 
 export function getArticle(slug: string) {

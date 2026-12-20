@@ -1,87 +1,59 @@
-import assert from "node:assert/strict";
-import { access, readFile, readdir } from "node:fs/promises";
 import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 
-const developmentPreviewMeta =
-  /<meta(?=[^>]*\bname=["']codex-preview["'])(?=[^>]*\bcontent=["']development["'])[^>]*>/i;
-const templateRoot = new URL("../", import.meta.url);
-const previewRoot = new URL("../app/_sites-preview/", import.meta.url);
+const read = file => readFileSync("out/"+file, "utf8");
+const home = read("index.html");
+const routes = ["why-a-pharma-person-started-using-ai", "what-i-learned-at-cpu",
+  "pharma-review-with-ai", "ai-cognitive-delegation", "learning-to-become-a-learner", "a-day-without-my-phone"];
 
-async function render() {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
-
-  return worker.fetch(
-    new Request("http://localhost/", {
-      headers: { accept: "text/html" },
-    }),
-    {
-      ASSETS: {
-        fetch: async () => new Response("Not found", { status: 404 }),
-      },
-    },
-    {
-      waitUntil() {},
-      passThroughOnException() {},
-    },
-  );
-}
-
-test("server-renders the starter loading skeleton", async () => {
-  const response = await render();
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
-
-  const html = await response.text();
-  assert.match(html, developmentPreviewMeta);
-  assert.match(html, /<title>Your site is taking shape<\/title>/i);
-  assert.match(html, /Codex is working/);
-  assert.match(html, /Your site is taking shape/);
-  assert.match(html, /Codex is building the first version/);
-  assert.match(html, /react-loading-skeleton/);
-  assert.match(html, /role="status"/);
+test("exported study has navigable content before hydration", () => {
+  assert.match(home,/rel="canonical"/);
+  assert.match(home,/application\/ld\+json/);
+  assert.match(home,/application\/rss\+xml/);
+  for (const key of ["read","play","do"]) {
+    assert.ok(home.includes(`aria-controls="${key}"`) && home.includes(`id="${key}"`));
+  }
+  for (const file of ["library.webp","portrait.jpg","think.svg","learn.svg","bull.svg","wechat.jpg",
+    "channels.jpeg","tail-weight.mp4","bullwhip.png","ruler.html"]) {
+    assert.ok(existsSync("out/assets/"+file),file);
+  }
+  for (const host of ["xiaohongshu.com","douyin.com","instagram.com","facebook.com","mailto:"])
+    assert.ok(home.includes(host),host);
 });
 
-test("keeps the loading skeleton scoped and disposable", async () => {
-  const [preview, css, page, layout, packageJson, files] = await Promise.all([
-    readFile(new URL("SkeletonPreview.tsx", previewRoot), "utf8"),
-    readFile(new URL("preview.css", previewRoot), "utf8"),
-    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../package.json", import.meta.url), "utf8"),
-    readdir(previewRoot),
-  ]);
+test("six original articles retain individual pages, archive, RSS and sitemap", () => {
+  const rss = read("feed.xml"), map = read("sitemap.xml"), archive = read("articles/index.html");
+  for (const slug of routes) {
+    const path = "articles/"+slug+"/";
+    assert.ok(archive.includes(path));
+    const html = read(path+"index.html");
+    for (const tag of ["<article>",'rel="canonical"','application/ld+json']) assert.ok(html.includes(tag),path+tag);
+    assert.equal(rss.split(path+"</link>").length,2,slug);
+    assert.equal(map.split(path+"</loc>").length,2,slug);
+  }
+});
 
-  assert.deepEqual(files.sort(), ["SkeletonPreview.tsx", "preview.css"]);
-  assert.match(preview, /from "react-loading-skeleton"/);
-  assert.match(preview, /baseColor="#eceae7"/);
-  assert.match(preview, /highlightColor="#f9f8f6"/);
-  assert.match(preview, /duration=\{2\.8\}/);
-  assert.match(preview, /sites-skeleton-search-placeholder/);
-  assert.match(packageJson, /"react-loading-skeleton": "3\.5\.0"/);
+test("static routes, assets and candidate indexing policy", () => {
+  assert.match(read("robots.txt"),/Disallow: \//);
+  const files = readdirSync("out",{recursive:true});
+  for (const file of files.filter(name => /\.(html|xml|txt|js)$/.test(name))) {
+    if (!statSync("out/"+file).isFile()) continue;
+    const content = read(file);
+    assert.doesNotMatch(file,/stock-trading/i);
+    assert.ok(!/stock-trading|股票交易|私人量化|交易复盘|量化策略|NOTION_TOKEN|NOTION_PAGE_ID/i.test(content),file);
+    if (!file.endsWith(".html")) continue;
+    for (const [,path] of content.matchAll(/(?:href|src)="(\/[^?#"]*)/g))
+      assert.ok(existsSync("out"+decodeURIComponent(path)),file+" links to "+path);
+  }
+});
 
-  const shellIndex = preview.indexOf('className="sites-skeleton-shell"');
-  const statusIndex = preview.indexOf('className="sites-skeleton-status"');
-  assert.ok(shellIndex >= 0 && statusIndex > shellIndex);
-  assert.match(css, /position:\s*fixed/);
-  assert.match(css, /inset:\s*0/);
-  assert.match(css, /opacity:\s*0\.52/);
-  assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.doesNotMatch(css, /#020617|canvas|pets|progress/i);
-  assert.doesNotMatch(
-    preview,
-    /loading-spinner|status-mark|status-progress|canvas|cookie|random/i,
-  );
-
-  assert.match(page, /export const metadata:\s*Metadata/);
-  assert.match(page, /"codex-preview": "development"/);
-  assert.match(page, /<SkeletonPreview \/>/);
-  assert.match(layout, /title:\s*"Starter Project"/);
-  assert.doesNotMatch(layout, /codex-preview|_sites-preview|themeColor|\bViewport\b/);
-  assert.doesNotMatch(css, /(^|\s)(html|body)\s*\{/m);
-
-  await assert.rejects(
-    access(new URL("public/_sites-preview", templateRoot)),
-  );
+test("cloud candidate guard rejects production and unrelated branches before build", () => {
+  for (const [stage,ref] of [["production","codex/p23-study"],["preview","main"],["preview","other"]]) {
+    const result = spawnSync(process.execPath,["scripts/preview.mjs"],{encoding:"utf8",
+      env:{VERCEL:"1",VERCEL_ENV:stage,VERCEL_GIT_COMMIT_REF:ref,CONTENT_MODE:"off"}});
+    assert.notEqual(result.status,0);
+    assert.match(result.stderr,/Candidate branch only/);
+  }
 });

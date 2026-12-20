@@ -1,336 +1,159 @@
 "use client";
-
-import { profile, icons, socials } from "../content/profile";
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { profile, socials, icons } from "../content/profile";
+import { fieldNotes, media, storySlug } from "../content/study";
+import { articleUrl, asset, Arrow, labels, type Entry, type Open, type View } from "./shared";
+import Shelf from "./Shelf";
 
-export type HomeArticleRef = {
-  slug: string;
-  title: string;
-  summary: string;
-  label: string;
-  date: string;
+type Props = {
+  catalog: Entry[];
+  fields: {key: string; name: string; copy: string}[];
 };
 
-export type HomeModuleRef = {
-  key: string;
-  name: string;
-  en: string;
-  copy: string;
-};
+function Contacts({open, codesOnly = false}: {open: Open; codesOnly?: boolean}) {
+  return <div className={codesOnly ? "contact-qr" : "social"} id={codesOnly ? undefined : "social"} aria-label="联系与关注">
+    {socials.filter(item => item.enabled).map(item => {
+      const label = <><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d={icons[item.icon]} /></svg>{item.label}</>;
+      if ("qr" in item) return <button key={item.icon} onClick={() => open(item.icon === "wechat" ? "wechat" : "channels")}>{label}</button>;
+      return codesOnly ? null : <a href={item.href} key={item.icon} rel="noopener noreferrer"
+        target={item.icon === "mail" ? undefined : "_blank"}>{label}</a>;
+    })}
+  </div>;
+}
 
-export type HomePageProps = {
-  storySlug: string;
-  featured: HomeArticleRef;
-  modules: HomeModuleRef[];
-  email: string;
-  wechat: string;
-};
-
-type DialogKey = "film" | "bull" | "trial" | "contact" | "qr" | null;
-
-// 长尾动画的竖条（对应原版 tail 23 根柱子）
-const TAIL_BARS = Array.from({ length: 23 }, (_, i) => {
-  const x = 15 + i * 3.6;
-  const y = 75 - 66 * Math.exp(-i / 5.3);
-  return { x: x.toFixed(1), y: y.toFixed(1) };
-});
-
-// 牛鞭效应曲线（对应原版 whip 23 条渐隐曲线）
-const WHIP_LINES = Array.from({ length: 23 }, (_, i) => ({
-  d: `M4 ${(42 + i / 3).toFixed(1)}C27 40 29 ${(63 - i).toFixed(1)} 49 ${(39 + i / 3).toFixed(1)}S73 ${(119 - i * 3).toFixed(1)} 99 ${(7 + i * 2.7).toFixed(1)}`,
-  opacity: (1 - i / 28).toFixed(2),
-}));
-
-export default function HomePage({
-  storySlug,
-  featured,
-  modules,
-  email,
-  wechat,
-}: HomePageProps) {
-  const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
-  const asset = (p: string) => `${base}${p}`;
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [dialogKey, setDialogKey] = useState<DialogKey>(null);
-  const [code, setCode] = useState<{label:string; qr:string}>();
-  const [zoom, setZoom] = useState(false);
-  const viewer = useRef<HTMLDialogElement>(null);
-
-  const open = (key: Exclude<DialogKey, null>) => setDialogKey(key);
-  const close = () => {
-    viewer.current?.close();
-    setDialogKey(null);
-  };
-
-  useEffect(() => {
-    const d = viewer.current;
-    if (!d || !dialogKey) return;
-    d.classList.toggle("wide", dialogKey === "trial");
-    if (!d.open) d.showModal();
-  }, [dialogKey]);
-
-  useEffect(() => {
-    if (dialogKey) {
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = "";
-      };
-    }
-  }, [dialogKey]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
-  return (
-    <div className="d-home" id="home">
-      <div className="wrap">
-        <header>
-          <a className="logo" href="#home" aria-label="心想世程首页">
-            <span aria-hidden="true" className="seal">
-              <i>世</i>
-              <i>心</i>
-              <i>程</i>
-              <i>想</i>
-            </span>
-            心想世程
-            <small>个人数字世界</small>
-          </a>
-          <nav id="nav" className={menuOpen ? "open" : ""}>
-            <a className="active" href="#home">首页</a>
-            <a href="#works">最新作品</a>
-            <a href="#fields">专业领域</a>
-            <a href="#lab">AI 实验室</a>
-          </nav>
-          <button className="join" onClick={() => open("contact")}>
-            商务合作 <span className="arrow">↗</span>
-          </button>
-          <button
-            className="burger"
-            aria-controls="nav"
-            aria-expanded={menuOpen}
-            aria-label="菜单"
-            onClick={() => setMenuOpen((v) => !v)}
-          />
-        </header>
-
-        <main>
-          <div className="spread">
-            <section className="bio">
-              <div className="line">大家好，我是</div>
-              <div className="person">
-                <h1>世程</h1>
-                <span className="mark">大橙子</span>
-              </div>
-              <h2 className="slogan" aria-label="读一点世界，玩一点创意，做一点改变">
-                <span><i>读</i>一点世界，</span>
-                <span><i>玩</i>一点创意，</span>
-                <span><i>做</i>一点改变。</span>
-              </h2>
-              <p>
-                {profile.intro[0]}
-                <br />
-                {profile.intro[1]}
-              </p>
-              <Link className="link" href={`/articles/${storySlug}`}>
-                我的故事 <span className="arrow">↗</span>
-              </Link>
-              <img className="wash" src={asset("/assets/ink-mountains.svg")} alt="" aria-hidden="true" />
-            </section>
-
-            <figure>
-              <img
-                className="portrait"
-                src={asset(profile.portraits[profile.portrait])} data-style={profile.portrait} fetchPriority="high"
-                alt="肖世程在图书馆书架前微笑，竖起大拇指"
-              />
-              <figcaption>在台上练表达，在台下练倾听。</figcaption>
-            </figure>
-
-            <section className="index" id="works">
-              <div className="bar">
-                <h2>最新作品</h2>
-                <span>2026 / 12</span>
-              </div>
-
-              <button className="row" onClick={() => open("film")}>
-                <svg viewBox="0 0 104 88" aria-hidden="true">
-                  <rect width="104" height="88" fill="#102c2b" />
-                  <path d="M15 9Q21 75 96 75" stroke="#f7c784" fill="none" />
-                  <circle cx="74" cy="26" r="13" fill="#fffae9" />
-                  <path d="M71 20L80 26L71 32Z" fill="#14302c" />
-                  {TAIL_BARS.map((bar, i) => (
-                    <path key={i} stroke="#70b6a1" strokeWidth="2.1" d={`M${bar.x} ${bar.y}V77`} />
-                  ))}
-                </svg>
-                <span>
-                  <small>动画短片　·　12 月 20 日</small>
-                  <b>尾巴的重量</b>
-                  <em>一条长尾，藏着多少小众需求？</em>
-                </span>
-              </button>
-
-              <button className="row" onClick={() => open("bull")}>
-                <svg viewBox="0 0 104 88" aria-hidden="true">
-                  <rect width="104" height="88" fill="#ede2c9" />
-                  {WHIP_LINES.map((line, i) => (
-                    <path
-                      key={i}
-                      stroke="#b13e22"
-                      opacity={line.opacity}
-                      strokeWidth=".9"
-                      fill="none"
-                      d={line.d}
-                    />
-                  ))}
-                  <path d="M4 45H101" stroke="#6d6757" strokeDasharray="3 3" />
-                </svg>
-                <span>
-                  <small>商业图解　·　12 月 12 日</small>
-                  <b>牛鞭效应</b>
-                  <em>顾客多买两包纸尿裤，工厂为什么要多开一条产线？</em>
-                </span>
-              </button>
-
-              <Link className="row" href={`/articles/${featured.slug}`}>
-                <svg viewBox="0 0 104 88" aria-hidden="true">
-                  <rect width="104" height="88" fill="#cdd7ca" />
-                  <g transform="rotate(-40 52 44)">
-                    <circle cx="52" cy="44" r="37" fill="none" stroke="#fff9e3" />
-                    <path d="M52 27H30a17 17 0 000 34H52Z" fill="#294c3e" />
-                    <path d="M52 27H74a17 17 0 010 34H52Z" fill="#fff9e3" />
-                    <path d="M19 42Q19 32 32 32H46" stroke="#a5b6a5" strokeWidth="2" fill="none" />
-                  </g>
-                </svg>
-                <span>
-                  <small>{featured.label}　·　{featured.date}</small>
-                  <b>{featured.title}</b>
-                  <em>{featured.summary}</em>
-                </span>
-              </Link>
-
-              <Link className="row index-all" href="/articles">
-                查看全部作品 <span className="arrow">→</span>
-              </Link>
-            </section>
-          </div>
-
-          <section className="domains" id="fields">
-            <h2>专业领域</h2>
-            {modules.map((item) => (
-              <Link key={item.key} href={`/modules/${item.key}`}>
-                {item.name}
-                <span>↗</span>
-                <small>{item.copy}</small>
-              </Link>
-            ))}
-          </section>
-
-          <section className="lab" id="lab">
-            <div className="line">AI 创新实验室　 /　 互动作品</div>
-            <h2>换一把尺子</h2>
-            <p>
-              给老城做一张声音地图，算是个好点子吗？
-              <br />
-              试着给 78 个示例重新排序，看看热度和匹配度各自告诉你什么。
-            </p>
-            <button className="link" onClick={() => open("trial")}>
-              亲手试一试 <span className="arrow">→</span>
-            </button>
-            <img
-              className="terrain"
-              src={asset("/assets/digital-mountains.svg")}
-              alt=""
-              aria-hidden="true"
-            />
-          </section>
-
-          <section className="socials" aria-label="联系与关注">
-            {socials.filter(item => item.enabled).map(item => {
-              const label = <>
-                <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[item.icon]} /></svg>
-                {item.label}
-              </>;
-              return "qr" in item
-                ? <button className="s" key={item.icon} aria-haspopup="dialog" onClick={() => {
-                    setCode(item); setZoom(false); open("qr");
-                  }}>{label}</button>
-                : <a className="s" key={item.icon} href={item.href} target={item.icon === "mail" ? undefined : "_blank"} rel="noopener noreferrer">{label}</a>;
-            })}
-          </section>
-        </main>
-
-        <footer>
-          <span>心想世程　·　肖世程的个人数字世界</span>
-          <button className="link" onClick={() => open("contact")}>
-            聊聊合作 <span className="arrow">↗</span>
-          </button>
-        </footer>
+function Viewer({view, open, catalog}: {view: View; open: Open; catalog: Entry[]}) {
+  const [large, zoom] = useState(false);
+  if (view === "trial") return <iframe title={labels.trial} sandbox="allow-scripts" src={asset(media.trial.src)} />;
+  if (view === "film") return <div className="cinema">
+    <video controls playsInline preload="metadata" aria-label={media.film.title} src={asset(media.film.src)} />
+  </div>;
+  if (view === "bull" || view === "wechat" || view === "channels") {
+    const code = socials.find(s => s.enabled && s.icon === view);
+    const src = view === "bull" ? media.bull.src : code && "qr" in code && code.qr;
+    if (!src) return <p>图片暂不可用，可通过邮箱联系我。</p>;
+    return <div className={"picture" + (view === "bull" ? "" : " qr") + (large ? " large" : "")}>
+      <div className="controls">
+        <button aria-pressed={large} onClick={() => zoom(!large)}>{large ? "还原" : "放大"}</button>
+        <a href={asset(src)} download>保存图片</a>
       </div>
+      <div className="image-area" tabIndex={0}>
+        <img src={asset(src)} alt={labels[view] + (view === "bull" ? "图解" : "二维码")} />
+      </div>
+      {view !== "bull" && <p>微信内可长按识别或保存二维码</p>}
+    </div>;
+  }
+  if (view === "all") return <div className="paper">
+    <Link href="/articles/" className="row">按领域与类型浏览文章<Arrow /></Link>
+    {(["trial","film","bull"] as const).map((key,i) =>
+      <button key={key} className="row" onClick={() => open(key)}>
+        <small>{["互动实验","短片","商业图解"][i]}</small><span>{media[key].title}</span><Arrow diagonal />
+      </button>)}
+    {catalog.map(item => <Link key={item.slug} href={articleUrl(item.slug)} className="row">
+      <small>{item.category}</small><span>{item.title}</span><Arrow diagonal />
+    </Link>)}
+  </div>;
+  const about = view === "about";
+  return <article>
+    <img className="seaside" src={asset(profile.portraits.photo)} width="480" height="360" alt="肖世程在海边的背影" />
+    <small>{labels[view]}</small>
+    <h2>{about ? "你好，我是肖世程。" : "你想一起解决什么问题？"}</h2>
+    {about ? <>
+      <p>{profile.intro[0]}朋友们也叫我大橙子。</p>
+      <p>读，是思想与知识。玩，是创意与探索。做，是将知识转化为实际的产品与服务。</p>
+      {catalog.some(a => a.slug === storySlug) && <Link href={articleUrl(storySlug)} className="text-link">从药大的故事读起<Arrow /></Link>}
+      <button className="text-link" onClick={() => open("contact")}>聊聊合作<Arrow diagonal /></button>
+    </> : <>
+      <p>如果你正在梳理医药渠道、策划一场主题分享，或想把一个难讲的概念做成互动作品，可以从一个具体场景聊起。</p>
+      <blockquote>想让谁看懂？现在卡在哪里？希望对方看完能做什么？</blockquote>
+      <a className="text-link" href={"mailto:"+profile.email}>{profile.email}<Arrow diagonal /></a>
+      <p>微信公众号 · {profile.wechat}</p>
+      <Contacts open={open} codesOnly />
+    </>}
+  </article>;
+}
 
-      <dialog
-        ref={viewer}
-        aria-label={dialogKey === "qr" ? code?.label : "作品阅读与预览"}
-        className={dialogKey === "qr" ? "qr-panel" : undefined}
-        onClose={() => setDialogKey(null)}
-      >
-        <div className="bar">
-          心想世程
-          <button onClick={close}>关闭　×</button>
+export default function HomePage({ catalog, fields }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [view, setView] = useState<View | null>(null);
+  const close = () => dialog.current?.close();
+  const open: Open = key => {
+    setView(key);
+    const el = dialog.current!;
+    if (!el.open) el.showModal();
+    el.querySelector("button")?.focus({preventScroll:true});
+  };
+  const navigation = <>
+    <a href="#home" onClick={close}>首页</a>
+    <a href="#works" onClick={close}>书房精选</a>
+    <a href="#fields" onClick={close}>专业领域</a>
+    <button onClick={() => open("trial")}>AI 实验室</button>
+    <button onClick={() => open("about")}>关于我</button>
+  </>;
+
+  return <div className="study" id="home">
+    <a href="#main" className="skip">跳到正文</a>
+    <header className="top wrap">
+      <a className="logo" href="#home" aria-label="心想世程首页">
+        <span className="name-seal" aria-hidden="true"><i>世</i><i>心</i><i>程</i><i>想</i></span>
+        <span>心想世程</span>
+      </a>
+      <nav aria-label="主导航">{navigation}</nav>
+      <button className="join" onClick={() => open("contact")}>商务合作 <Arrow diagonal /></button>
+      <button className="burger" aria-label="打开目录" aria-haspopup="dialog" aria-expanded={view==="menu"}
+        aria-controls="viewer" onClick={() => open("menu")}><span /><span /></button>
+    </header>
+    <main id="main">
+      <section className="garden">
+        <div className="wrap intro">
+          <div className="hello">
+            <p className="greet">你好，我是肖世程 <span className="badge">大橙子</span></p>
+            <h1 className="claim">
+              <span><b>读</b>一点世界，</span><span><b>玩</b>一点创意，</span><span><b>做</b>一点改变。</span>
+            </h1>
+            <p className="intro-copy">{profile.intro[0]}<br />{profile.intro[1]}</p>
+            <button className="text-link" onClick={() => open("about")}>我的故事 <Arrow diagonal /></button>
+          </div>
+          <figure>
+            <div className="window"><span className="framing">
+              <img className="portrait" width="900" height="1200" fetchPriority="high"
+                src={asset(profile.portraits[profile.portrait])} alt="漫画中的肖世程站在图书馆书架前，微笑着竖起大拇指" />
+            </span></div>
+            <figcaption>在台上练表达，在台下练倾听。<i aria-hidden="true" /></figcaption>
+          </figure>
         </div>
-        <div>
-          {dialogKey === "qr" && code && (
-            <div className="qr-body">
-              <h2>{code.label}</h2>
-              <p>用微信扫一扫，或长按图片识别</p>
-              <div className="qr-actions">
-                <button aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? "还原" : "放大"}</button>
-                <a href={asset(code.qr)} download={code.label + ".jpg"}>保存图片</a>
-              </div>
-              <img className={zoom ? "large" : ""} src={asset(code.qr)} alt={code.label + "二维码"} />
-            </div>
-          )}
-          {dialogKey === "film" && (
-            <div>
-              <video controls playsInline preload="metadata" src={asset("/assets/tail-weight.mp4")} />
-              <p className="note">《尾巴的重量》　约 51 秒 · 无声动画</p>
-            </div>
-          )}
-          {dialogKey === "bull" && (
-            <img
-              src={asset("/assets/bullwhip.png")}
-              alt="牛鞭效应信息图，说明订单波动沿供应链逐级放大的原因和对策"
-            />
-          )}
-          {dialogKey === "trial" && (
-            <iframe
-              sandbox="allow-scripts"
-              title="换一把尺子互动网页"
-              src={asset("/assets/ruler.html")}
-            />
-          )}
-          {dialogKey === "contact" && (
-            <article>
-              <small>商务合作</small>
-              <h2>你想一起解决什么问题？</h2>
-              <p>
-                如果你正在梳理医药渠道、策划一场主题分享，或想把一个难讲的概念做成互动作品，可以从一个具体场景聊起。
-              </p>
-              <blockquote>想让谁看懂？现在卡在哪里？希望对方看完能做什么？</blockquote>
-              <div className="contact-info">
-                <a href={`mailto:${email}`}>{email} <span className="arrow">↗</span></a>
-                <p>微信公众号：{wechat}</p>
-              </div>
-            </article>
-          )}
-        </div>
-      </dialog>
-    </div>
-  );
+        <img className="land" src={asset("/assets/ink-mountains.svg")} alt="" />
+      </section>
+      <Shelf open={open} catalog={catalog} />
+      <section id="fields" className="fields wrap">
+        <h2><Link href="/modules/">专业领域</Link></h2>
+        {fields.map(field => <Link key={field.key} href={`/modules/${field.key}/`}>
+          <b>{field.name} <Arrow diagonal /></b><small>{fieldNotes[field.key] || field.copy}</small>
+        </Link>)}
+      </section>
+    </main>
+    <footer className="wrap">
+      <div className="endnote"><p>把复杂的事讲清楚，把有趣的事做出来。</p>
+        <button className="text-link" onClick={() => open("contact")}>聊聊合作 <Arrow diagonal /></button>
+      </div>
+      <Contacts open={open} />
+      <div className="base"><span>© 心想世程 · 肖世程</span>
+        <a href={asset("/feed.xml")}>RSS</a><a href="#home">回到顶部<Arrow /></a>
+      </div>
+    </footer>
+    <dialog ref={dialog} id="viewer" data-key={view} aria-labelledby="viewer-title"
+      onClose={() => setView(null)} onClick={event => { if (event.target === dialog.current) close(); }}>
+      <div className="tools"><span id="viewer-title">{view && labels[view]}</span>
+        <button onClick={close}>关闭　×</button>
+      </div>
+      <div className="reader" key={view}>
+        {view === "menu" ? <nav className="menu" aria-label="移动目录">{navigation}
+          <button onClick={() => open("contact")}>商务合作</button>
+        </nav> : view && <Viewer view={view} open={open} catalog={catalog} />}
+      </div>
+    </dialog>
+  </div>;
 }

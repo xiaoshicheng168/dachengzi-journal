@@ -4,10 +4,7 @@ import { siteUrl, siteDescription, authorName } from "./content/site";
 import { primaryModules } from "./content/modules";
 import HomePage from "./home/HomePage";
 
-function formatCnDate(date: string): string {
-  const [year, month, day] = date.split(".");
-  return month && day ? `${Number(month)} 月 ${Number(day)} 日` : date;
-}
+export const metadata = { alternates: { canonical: siteUrl + "/", types: { "application/rss+xml": siteUrl + "/feed.xml" } } };
 
 export default function Home() {
   const personJsonLd = {
@@ -20,15 +17,8 @@ export default function Home() {
     email: "mailto:" + profile.email,
   };
 
-  const story = articles.find((a) => a.slug === "what-i-learned-at-cpu");
-  const featured = articles.find((a) => a.slug === "pharma-review-with-ai");
-
-  const modules = primaryModules.map((item) => ({
-    key: item.key,
-    name: item.name,
-    en: item.en,
-    copy: item.copy,
-  }));
+  const catalog = articles.map(({slug, title, category, summary}) => ({slug, title, category, summary}));
+  const fields = primaryModules.map(({key, name, copy}) => ({key, name, copy}));
 
   return (
     <>
@@ -36,23 +26,7 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
       />
-      <HomePage
-        storySlug={story?.slug ?? "what-i-learned-at-cpu"}
-        featured={
-          featured
-            ? {
-                slug: featured.slug,
-                title: featured.title,
-                summary: featured.summary,
-                label: featured.category,
-                date: formatCnDate(featured.date),
-              }
-            : { slug: "", title: "", summary: "", label: "", date: "" }
-        }
-        modules={modules}
-        email={profile.email}
-        wechat={profile.wechat}
-      />
+      <HomePage catalog={catalog} fields={fields} />
     </>
   );
 }

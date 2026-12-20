@@ -6,7 +6,7 @@ import ArchiveFilter, { type ArchiveItem, type FilterOption } from "./ArchiveFil
 
 export const metadata: Metadata = {
   title: "全部作品",
-  description: "大橙子🍊的全部作品：按模块与类型检索 AI 外脑、招商赋能、俱乐部运营、医药橙子与股票交易的持续记录。",
+  description: "大橙子🍊的全部作品：按模块与类型检索 AI 外脑、招商赋能、俱乐部运营、医药橙子与生活手记的持续记录。",
   alternates: { canonical: "/articles/" },
   openGraph: { title: "全部作品 | 大橙子🍊", description: "写下正在生长的答案。", type: "website" },
 };

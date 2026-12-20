@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readArticle } from './notion.mjs'
 const env = {...process.env}
-if (env.VERCEL && (env.VERCEL_ENV !== 'preview' || env.VERCEL_GIT_COMMIT_REF !== 'codex/p22-preview')) {
+if (env.VERCEL && (env.VERCEL_ENV !== 'preview' || !['codex/p22-preview', 'codex/p23-study'].includes(env.VERCEL_GIT_COMMIT_REF))) {
   throw Error('Candidate branch only')
 }
 const mode = env.CONTENT_MODE || 'off'

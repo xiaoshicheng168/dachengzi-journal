@@ -6,7 +6,7 @@ import { modules } from "../content/modules";
 
 export const metadata: Metadata = {
   title: "模块",
-  description: "大橙子🍊的工作主线：AI 外脑、招商赋能、俱乐部运营、医药橙子与股票交易，按模块沉淀每周自动产出的内容。",
+  description: "大橙子🍊的工作主线：AI 外脑、招商赋能、俱乐部运营、医药橙子与生活手记，记录实践与思考。",
   alternates: { canonical: "/modules/" },
   openGraph: { title: "模块 | 大橙子🍊", description: "五条正在生长的工作主线。", type: "website" },
 };
