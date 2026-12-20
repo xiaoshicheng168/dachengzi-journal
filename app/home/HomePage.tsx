@@ -1,5 +1,6 @@
 "use client";
 
+import { profile, icons, socials } from "../content/profile";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -26,11 +27,7 @@ export type HomePageProps = {
   wechat: string;
 };
 
-type DialogKey = "film" | "bull" | "trial" | "contact" | null;
-
-const SOCIALS = [
-  { label: "微信公众号", note: "心想世程" },
-];
+type DialogKey = "film" | "bull" | "trial" | "contact" | "qr" | null;
 
 // 长尾动画的竖条（对应原版 tail 23 根柱子）
 const TAIL_BARS = Array.from({ length: 23 }, (_, i) => {
@@ -57,6 +54,8 @@ export default function HomePage({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialogKey, setDialogKey] = useState<DialogKey>(null);
+  const [code, setCode] = useState<{label:string; qr:string}>();
+  const [zoom, setZoom] = useState(false);
   const viewer = useRef<HTMLDialogElement>(null);
 
   const open = (key: Exclude<DialogKey, null>) => setDialogKey(key);
@@ -135,9 +134,9 @@ export default function HomePage({
                 <span><i>做</i>一点改变。</span>
               </h2>
               <p>
-                我做医药渠道与招商，也写文章、上台演讲。
+                {profile.intro[0]}
                 <br />
-                这里有一线观察，也有我用 AI 做的小实验。
+                {profile.intro[1]}
               </p>
               <Link className="link" href={`/articles/${storySlug}`}>
                 我的故事 <span className="arrow">↗</span>
@@ -148,7 +147,7 @@ export default function HomePage({
             <figure>
               <img
                 className="portrait"
-                src={asset("/assets/portrait.jpg")}
+                src={asset(profile.portraits[profile.portrait])} data-style={profile.portrait} fetchPriority="high"
                 alt="肖世程在图书馆书架前微笑，竖起大拇指"
               />
               <figcaption>在台上练表达，在台下练倾听。</figcaption>
@@ -253,16 +252,17 @@ export default function HomePage({
           </section>
 
           <section className="socials" aria-label="联系与关注">
-            <a className="s" href={`mailto:${email}`}>
-              <small>01 · EMAIL</small>
-              邮箱
-            </a>
-            {SOCIALS.map((item, index) => (
-              <span className="s" key={item.label}>
-                <small>{String(index + 2).padStart(2, "0")} · {item.note}</small>
+            {socials.filter(item => item.enabled).map(item => {
+              const label = <>
+                <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[item.icon]} /></svg>
                 {item.label}
-              </span>
-            ))}
+              </>;
+              return "qr" in item
+                ? <button className="s" key={item.icon} aria-haspopup="dialog" onClick={() => {
+                    setCode(item); setZoom(false); open("qr");
+                  }}>{label}</button>
+                : <a className="s" key={item.icon} href={item.href} target={item.icon === "mail" ? undefined : "_blank"} rel="noopener noreferrer">{label}</a>;
+            })}
           </section>
         </main>
 
@@ -276,7 +276,8 @@ export default function HomePage({
 
       <dialog
         ref={viewer}
-        aria-label="作品阅读与预览"
+        aria-label={dialogKey === "qr" ? code?.label : "作品阅读与预览"}
+        className={dialogKey === "qr" ? "qr-panel" : undefined}
         onClose={() => setDialogKey(null)}
       >
         <div className="bar">
@@ -284,6 +285,17 @@ export default function HomePage({
           <button onClick={close}>关闭　×</button>
         </div>
         <div>
+          {dialogKey === "qr" && code && (
+            <div className="qr-body">
+              <h2>{code.label}</h2>
+              <p>用微信扫一扫，或长按图片识别</p>
+              <div className="qr-actions">
+                <button aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? "还原" : "放大"}</button>
+                <a href={asset(code.qr)} download={code.label + ".jpg"}>保存图片</a>
+              </div>
+              <img className={zoom ? "large" : ""} src={asset(code.qr)} alt={code.label + "二维码"} />
+            </div>
+          )}
           {dialogKey === "film" && (
             <div>
               <video controls playsInline preload="metadata" src={asset("/assets/tail-weight.mp4")} />

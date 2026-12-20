@@ -1,3 +1,4 @@
+import { profile } from "./content/profile";
 import { articles } from "./content/articles";
 import { siteUrl, siteDescription, authorName } from "./content/site";
 import { primaryModules } from "./content/modules";
@@ -16,7 +17,7 @@ export default function Home() {
     alternateName: "Dachengzi",
     url: siteUrl,
     description: siteDescription,
-    email: "mailto:834455850@qq.com",
+    email: "mailto:" + profile.email,
   };
 
   const story = articles.find((a) => a.slug === "what-i-learned-at-cpu");
@@ -49,8 +50,8 @@ export default function Home() {
             : { slug: "", title: "", summary: "", label: "", date: "" }
         }
         modules={modules}
-        email="834455850@qq.com"
-        wechat="心想世程"
+        email={profile.email}
+        wechat={profile.wechat}
       />
     </>
   );

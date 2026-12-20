@@ -6,7 +6,11 @@ if (env.VERCEL && (env.VERCEL_ENV !== 'preview' || env.VERCEL_GIT_COMMIT_REF !==
 }
 const mode = env.CONTENT_MODE || 'off'
 let articles = []
-if (mode === 'notion') articles = await readArticle(env)
+env.P22_SOURCE = mode
+if (mode === 'notion') {
+  articles = await readArticle(env)
+  if (articles.some(item => item.slug !== 'ai-cognitive-delegation')) throw Error('Unapproved candidate route')
+}
 else if (mode === 'demo' && !env.VERCEL) {
   const {demo} = await import('../tests/notion-fixture.mjs')
   articles = await demo(env.DEMO_STATE)

@@ -276,12 +276,18 @@ function loadMarkdownArticles(): Article[] {
 }
 
 const merged = new Map(builtInArticles.map((article) => [article.slug, normalizeArticle(article)]));
+const baselineBlocks = merged.get("ai-cognitive-delegation")?.blocks;
 for (const article of loadMarkdownArticles()) merged.set(article.slug, article);
 type Candidate = Omit<Article, "blocks"> & { sections: { kind: string; text: string }[] };
 const candidates: Candidate[] = process.env.CANDIDATE_URL
   ? JSON.parse(process.env.CANDIDATE_ARTICLES || "[]") : [];
 for (const { sections, ...item } of candidates) {
-  if (merged.has(item.slug)) throw Error("Duplicate candidate slug");
+  // Only the approved P2.2 article can shadow its built-in source in memory.
+  const original = builtInArticles.find(a => a.slug === item.slug);
+  const previewOriginal = item.slug === "ai-cognitive-delegation" && original &&
+    item.title === original.title && merged.get(item.slug)?.blocks === baselineBlocks &&
+    process.env.P22_SOURCE === "notion";
+  if (merged.has(item.slug) && !previewOriginal) throw Error("Duplicate candidate slug");
   if (!modules.some(m => m.key === item.module) || !contentTypes.some(t => t.key === item.type))
     throw Error("Invalid candidate classification");
   if ((item.type === "design" && !item.cover) || (item.cover && !fs.existsSync(path.join(process.cwd(), "public", item.cover))))
