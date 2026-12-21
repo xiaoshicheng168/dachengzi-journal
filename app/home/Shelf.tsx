@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { media, picks, methodSlug, visit } from "../content/study";
 import { Arrow, articleUrl, asset, type Entry, type Open } from "./shared";
+import Share from "../share/Share";
+import { practice } from "../share/cards";
 import Contour from "./Contour";
 
 const sections = [
@@ -91,6 +93,7 @@ function Practice({ open, catalog }: { open: Open; catalog: Entry[] }) {
       <div className="editor">
         <span className="kicker">实践工作室　·　医药商业</span>
         <h2>{visit.title}</h2><p>{visit.prompt}</p>
+        <Share card={practice} label="分享这份练习" />
         {catalog.some(a => a.slug === methodSlug) && <Link className="text-link" href={articleUrl(methodSlug)}>阅读复盘方法<Arrow /></Link>}
       </div>
     </div>

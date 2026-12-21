@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { profile, socials, icons } from "../content/profile";
 import { fieldNotes, media, storySlug } from "../content/study";
 import { articleUrl, asset, Arrow, labels, type Entry, type Open, type View } from "./shared";
+import Share from "../share/Share";
+import { brand, works, workCard } from "../share/cards";
 import Shelf from "./Shelf";
 
 type Props = {
@@ -141,12 +143,13 @@ export default function HomePage({ catalog, fields }: Props) {
       </div>
       <Contacts open={open} />
       <div className="base"><span>© 心想世程 · 肖世程</span>
-        <a href={asset("/feed.xml")}>RSS</a><a href="#home">回到顶部<Arrow /></a>
+        <Share card={brand} label="分享书房" /><a href={asset("/feed.xml")}>RSS</a><a href="#home">回到顶部<Arrow /></a>
       </div>
     </footer>
     <dialog ref={dialog} id="viewer" data-key={view} aria-labelledby="viewer-title"
       onClose={() => setView(null)} onClick={event => { if (event.target === dialog.current) close(); }}>
       <div className="tools"><span id="viewer-title">{view && labels[view]}</span>
+        {works.map(work => view===work.id && <Share key={work.id} card={workCard(work)} />)}
         <button onClick={close}>关闭　×</button>
       </div>
       <div className="reader" key={view}>

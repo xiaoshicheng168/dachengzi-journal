@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Share from "../../share/Share";
+import { articleCard } from "../../share/cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { articles, getArticle, resolveImageSrc } from "../../content/articles";
@@ -48,7 +50,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replaceAll("<", "\\u003c") }} />
       <header className="article-site-header"><Link href="/">大橙子🍊 <small>DACHENGZI</small></Link><Link href="/articles">全部文章 ↗</Link></header>
       <article>
-        <header className="article-hero"><span className="article-vertical" aria-hidden="true">{article.category}</span><p>{article.category} · {article.date}</p><h1>{article.title}</h1><div><span>{article.readingTime}</span><span>BY 大橙子🍊</span></div></header>
+        <header className="article-hero"><span className="article-vertical" aria-hidden="true">{article.category}</span><p>{article.category} · {article.date}</p><h1>{article.title}</h1><div><span>{article.readingTime}</span><span>BY 大橙子🍊</span><Share card={articleCard(article)} /></div></header>
         <p className="article-deck">{article.summary}</p>
         <div className="article-body">
           {article.blocks.map((block, index) => (
