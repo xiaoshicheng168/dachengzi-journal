@@ -68,6 +68,8 @@ jobs:
           echo "DEPLOYED=$DEPLOYED" >> "$GITHUB_OUTPUT"
           echo "pages deploy result: $DEPLOYED"
           node -e "const fs=require('fs');const p='outputs/publication/sync-result.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));d.deploy='$DEPLOYED';fs.writeFileSync(p,JSON.stringify(d,null,2));"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Verify online and write back
         if: steps.push.outputs.changed == 'true' && steps.deploy.outputs.DEPLOYED == 'success'
         run: node scripts/post-deploy.mjs outputs/publication/sync-result.json

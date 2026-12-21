@@ -138,7 +138,9 @@ export async function readAllPages(env, request = fetch) {
     if (publishState === '已发布' && review === '已审核') {
       const article = await readBody(p, pageId, list)
       entry.article = article
-      entry.fingerprint = contentFingerprint(article)
+      entry.fingerprint = contentFingerprint(article, {
+        来源: p.来源?.select?.name, 唯一标识: plain(p.唯一标识?.rich_text ?? [])
+      })
     }
     pages.push(entry)
   }
@@ -146,10 +148,15 @@ export async function readAllPages(env, request = fetch) {
 }
 
 // 内容指纹：只覆盖内容字段，不含回写字段（审核状态/网站发布状态/同步状态/同步时间）。
-export function contentFingerprint(article) {
+// 任务书要求指纹覆盖「唯一标识、来源」；为不改 content/publications.json 公开字段形状，
+// 两者不进快照，只进指纹：旧快照缺省为 来源=正式网站、唯一标识=site:<slug>，
+// 保证现有 ai-cognitive-delegation 仍 unchanged；Notion 来源改值→指纹变化→hold。
+export function contentFingerprint(article, meta = {}) {
   const {slug, title, summary, category, module, type, tags, date, cover, sections} = article
+  const 来源 = meta.来源 ?? '正式网站'
+  const 唯一标识 = meta.唯一标识 ?? 'site:' + slug
   return createHash('sha256').update(JSON.stringify({
-    slug, title, summary, category, module, type, tags, date, cover, sections
+    slug, title, summary, category, module, type, tags, date, cover, sections, 来源, 唯一标识
   })).digest('hex')
 }
 

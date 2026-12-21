@@ -108,3 +108,28 @@ test('applyEvents 跳过 unchanged 且 withdraw 只对已知 slug 生效', () =>
   assert.deepEqual(next.articles.map(a => a.slug), ['a', 'b'])
   assert.deepEqual(next.withdrawn, [])
 })
+
+test('旧快照缺省（无 meta）与显式来源/唯一标识指纹一致（fallback 不变）', () => {
+  const a = art('ai-cognitive-delegation', 'body')
+  const legacy = contentFingerprint(a)
+  const explicit = contentFingerprint(a, {来源: '正式网站', 唯一标识: 'site:ai-cognitive-delegation'})
+  assert.equal(legacy, explicit)
+})
+
+test('来源改值 → 指纹变化，auditPages 触发 hold', () => {
+  const a = art('a', 'v1')
+  const legacyFp = contentFingerprint(a)   // 快照缺省=正式网站
+  const changedFp = contentFingerprint(a, {来源: '飞书', 唯一标识: 'site:a'})  // Notion 来源改值
+  assert.notEqual(legacyFp, changedFp)
+  const {events, writebacks} = auditPages(snap([a]), [{
+    slug: 'a', pageId: 'pa', review: '已审核', publishState: '已发布', syncState: '已上线', syncNote: '',
+    article: a, fingerprint: changedFp
+  }])
+  assert.deepEqual(events.map(e => e.action), ['hold'])
+  assert.equal(writebacks.length, 1)
+})
+
+test('唯一标识缺省 site:<slug> 与显式一致，内容不变仍 unchanged', () => {
+  const a = art('a', 'v1')
+  assert.equal(contentFingerprint(a), contentFingerprint(a, {唯一标识: 'site:a'}))
+})

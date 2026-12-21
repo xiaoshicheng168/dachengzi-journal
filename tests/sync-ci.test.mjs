@@ -23,7 +23,7 @@ function makeRow(slug, {body = 'v1', review = '已审核', publishState = '已�
       标签: {multi_select: []},
       日期: {date: {start: '2026-07-01'}},
       封面: {rich_text: []},
-      来源: {select: {name: '飞书'}},
+      来源: {select: {name: '正式网站'}},
       审核状态: {select: {name: review}},
       网站发布状态: {select: {name: publishState}},
       同步状态: syncState ? {select: {name: syncState}} : null
