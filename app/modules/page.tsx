@@ -1,3 +1,4 @@
+import { authorName } from "../content/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -6,16 +7,16 @@ import { modules } from "../content/modules";
 
 export const metadata: Metadata = {
   title: "模块",
-  description: "大橙子🍊的工作主线：AI 外脑、招商赋能、俱乐部运营、医药橙子与生活手记，记录实践与思考。",
+  description: authorName + "的工作主线：AI 外脑、招商赋能、俱乐部运营、医药橙子与生活手记，记录实践与思考。",
   alternates: { canonical: "/modules/" },
-  openGraph: { title: "模块 | 大橙子🍊", description: "五条正在生长的工作主线。", type: "website" },
+  openGraph: { title: "模块 | " + authorName, description: "五条正在生长的工作主线。", type: "website" },
 };
 
 export default function ModulesPage() {
   return (
     <main className="archive-page">
       <header className="article-site-header">
-        <Link href="/">大橙子🍊 <small>DACHENGZI</small></Link>
+        <Link href="/">{authorName} <small>DACHENGZI</small></Link>
         <Link href="/">回到首页 ↗</Link>
       </header>
       <section className="archive-hero">
@@ -45,7 +46,7 @@ export default function ModulesPage() {
         })}
       </section>
       <footer className="archive-footer">
-        <span>© 2026 大橙子🍊</span>
+        <span>© 2026 {authorName}</span>
         <Link href="/articles">去全部作品检索 →</Link>
       </footer>
     </main>

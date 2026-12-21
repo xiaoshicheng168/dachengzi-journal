@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { siteName } from "../../content/site";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Share from "../../share/Share";
@@ -23,7 +24,7 @@ export async function generateMetadata(props:Props) {
 export default async function Work(props:Props) {
   const {work,card,src}=await lookup(props);
   return <div className="study"><main className="work-detail">
-    <header><Link href="/">心想世程 · 回到书房</Link><Share card={card}/></header>
+    <header><Link href="/">{siteName} · 回到书房</Link><Share card={card}/></header>
     <div className="detail-intro">
       <span className="kicker">创意作品　·　{card.category}</span>
       <h1>{card.title}</h1><p>{card.summary}</p>

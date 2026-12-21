@@ -1,3 +1,4 @@
+import { siteName } from "../content/site";
 import type { Article } from "../content/articles";
 import { media, picks, visit } from "../content/study";
 import { profile } from "../content/profile";
@@ -30,7 +31,7 @@ export function articleCard(article: Article): Card {
 }
 
 export const brand: Card = {
-  type: "brand", title: "心想世程", category: "个人书房", path: "/",
+  type: "brand", title: siteName, category: "个人书房", path: "/",
   summary: "读一点世界，玩一点创意，做一点改变。", cover: profile.portraits.illustration,
 };
 export const practice: Card = {

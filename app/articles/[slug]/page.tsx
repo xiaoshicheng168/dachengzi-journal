@@ -48,9 +48,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   return (
     <main className="article-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replaceAll("<", "\\u003c") }} />
-      <header className="article-site-header"><Link href="/">大橙子🍊 <small>DACHENGZI</small></Link><Link href="/articles">全部文章 ↗</Link></header>
+      <header className="article-site-header"><Link href="/">{authorName} <small>DACHENGZI</small></Link><Link href="/articles">全部文章 ↗</Link></header>
       <article>
-        <header className="article-hero"><span className="article-vertical" aria-hidden="true">{article.category}</span><p>{article.category} · {article.date}</p><h1>{article.title}</h1><div><span>{article.readingTime}</span><span>BY 大橙子🍊</span><Share card={articleCard(article)} /></div></header>
+        <header className="article-hero"><span className="article-vertical" aria-hidden="true">{article.category}</span><p>{article.category} · {article.date}</p><h1>{article.title}</h1><div><span>{article.readingTime}</span><span>BY {authorName}</span><Share card={articleCard(article)} /></div></header>
         <p className="article-deck">{article.summary}</p>
         <div className="article-body">
           {article.blocks.map((block, index) => (
@@ -70,7 +70,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             </section>
           ))}
         </div>
-        <footer className="article-footer"><p>这是大橙子🍊的一篇思考手记。<br />如果它也让你想到了什么，欢迎来聊。</p><Link href="/articles">继续阅读 →</Link></footer>
+        <footer className="article-footer"><p>这是{authorName}的一篇思考手记。<br />如果它也让你想到了什么，欢迎来聊。</p><Link href="/articles">继续阅读 →</Link></footer>
         <nav className="article-nav" aria-label="文章导航">
           {older ? <Link href={`/articles/${older.slug}`} className="article-nav-older"><small>← 上一篇</small><span>{older.title}</span></Link> : <span />}
           {newer ? <Link href={`/articles/${newer.slug}`} className="article-nav-newer"><small>下一篇 →</small><span>{newer.title}</span></Link> : <span />}

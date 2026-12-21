@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { siteName, creatorNickname, realName } from "../content/site";
 import { profile, socials, icons } from "../content/profile";
 import { fieldNotes, media, storySlug } from "../content/study";
 import { articleUrl, asset, Arrow, labels, type Entry, type Open, type View } from "./shared";
@@ -60,11 +61,11 @@ function Viewer({view, open, catalog}: {view: View; open: Open; catalog: Entry[]
   </div>;
   const about = view === "about";
   return <article>
-    <img className="seaside" src={asset(profile.portraits.photo)} width="480" height="360" alt="肖世程在海边的背影" />
-    <small>{labels[view]}</small>
-    <h2>{about ? "你好，我是肖世程。" : "你想一起解决什么问题？"}</h2>
+    <img className="seaside" src={asset(profile.portraits.photo)} width="480" height="360" alt={realName+"在海边的背影"} />
+    <small>{labels[view]}{!about && " · " + realName}</small>
+    <h2>{about ? "你好，我是" + realName + "。" : "你想一起解决什么问题？"}</h2>
     {about ? <>
-      <p>{profile.intro[0]}朋友们也叫我大橙子。</p>
+      <p>{profile.intro[0]}朋友们也叫我{creatorNickname}。</p>
       <p>读，是思想与知识。玩，是创意与探索。做，是将知识转化为实际的产品与服务。</p>
       {catalog.some(a => a.slug === storySlug) && <Link href={articleUrl(storySlug)} className="text-link">从药大的故事读起<Arrow /></Link>}
       <button className="text-link" onClick={() => open("contact")}>聊聊合作<Arrow diagonal /></button>
@@ -99,9 +100,9 @@ export default function HomePage({ catalog, fields }: Props) {
   return <div className="study" id="home">
     <a href="#main" className="skip">跳到正文</a>
     <header className="top wrap">
-      <a className="logo" href="#home" aria-label="心想世程首页">
+      <a className="logo" href="#home" aria-label={siteName+"首页"}>
         <span className="name-seal" aria-hidden="true"><i>世</i><i>心</i><i>程</i><i>想</i></span>
-        <span>心想世程</span>
+        <span>{siteName}</span>
       </a>
       <nav aria-label="主导航">{navigation}</nav>
       <button className="join" onClick={() => open("contact")}>商务合作 <Arrow diagonal /></button>
@@ -112,7 +113,7 @@ export default function HomePage({ catalog, fields }: Props) {
       <section className="garden">
         <div className="wrap intro">
           <div className="hello">
-            <p className="greet">你好，我是肖世程 <span className="badge">大橙子</span></p>
+            <p className="greet">你好，我是{realName} <span className="badge">{creatorNickname}</span></p>
             <h1 className="claim">
               <span><b>读</b>一点世界，</span><span><b>玩</b>一点创意，</span><span><b>做</b>一点改变。</span>
             </h1>
@@ -122,7 +123,7 @@ export default function HomePage({ catalog, fields }: Props) {
           <figure>
             <div className="window"><span className="framing">
               <img className="portrait" width="900" height="1200" fetchPriority="high"
-                src={asset(profile.portraits[profile.portrait])} alt="漫画中的肖世程站在图书馆书架前，微笑着竖起大拇指" />
+                src={asset(profile.portraits[profile.portrait])} alt={"漫画中的"+realName+"站在图书馆书架前，微笑着竖起大拇指"} />
             </span></div>
             <figcaption>在台上练表达，在台下练倾听。<i aria-hidden="true" /></figcaption>
           </figure>
@@ -142,7 +143,7 @@ export default function HomePage({ catalog, fields }: Props) {
         <button className="text-link" onClick={() => open("contact")}>聊聊合作 <Arrow diagonal /></button>
       </div>
       <Contacts open={open} />
-      <div className="base"><span>© 心想世程 · 肖世程</span>
+      <div className="base"><span>© {siteName} · {realName}</span>
         <Share card={brand} label="分享书房" /><a href={asset("/feed.xml")}>RSS</a><a href="#home">回到顶部<Arrow /></a>
       </div>
     </footer>

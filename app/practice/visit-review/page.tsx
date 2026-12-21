@@ -1,3 +1,4 @@
+import { siteName } from "../../content/site";
 import Link from "next/link";
 import { practice } from "../../share/cards";
 import { methodSlug } from "../../content/study";
@@ -17,7 +18,7 @@ export default function VisitReview() {
   return <div className="study">
     <main className="work-detail">
       <header>
-        <Link href="/#do">心想世程 · 回到书房</Link>
+        <Link href="/#do">{siteName} · 回到书房</Link>
         <Share card={practice} />
       </header>
       <div className="detail-intro">

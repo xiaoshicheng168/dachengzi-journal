@@ -1,3 +1,4 @@
+import { authorName } from "../content/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { articles } from "../content/articles";
@@ -6,9 +7,9 @@ import ArchiveFilter, { type ArchiveItem, type FilterOption } from "./ArchiveFil
 
 export const metadata: Metadata = {
   title: "全部作品",
-  description: "大橙子🍊的全部作品：按模块与类型检索 AI 外脑、招商赋能、俱乐部运营、医药橙子与生活手记的持续记录。",
+  description: authorName + "的全部作品：按模块与类型检索 AI 外脑、招商赋能、俱乐部运营、医药橙子与生活手记的持续记录。",
   alternates: { canonical: "/articles/" },
-  openGraph: { title: "全部作品 | 大橙子🍊", description: "写下正在生长的答案。", type: "website" },
+  openGraph: { title: "全部作品 | " + authorName, description: "写下正在生长的答案。", type: "website" },
 };
 
 export default function ArticlesPage() {
@@ -30,7 +31,7 @@ export default function ArticlesPage() {
 
   return (
     <main className="archive-page">
-      <header className="article-site-header"><Link href="/">大橙子🍊 <small>DACHENGZI</small></Link><Link href="/">回到首页 ↗</Link></header>
+      <header className="article-site-header"><Link href="/">{authorName} <small>DACHENGZI</small></Link><Link href="/">回到首页 ↗</Link></header>
       <section className="archive-hero">
         <span className="ghost-char" aria-hidden="true">作</span>
         <p>PERSONAL JOURNAL · ARTICLES</p>
@@ -39,7 +40,7 @@ export default function ArticlesPage() {
       </section>
       <ArchiveFilter items={items} moduleOptions={moduleOptions} typeOptions={typeOptions} />
       <footer className="archive-footer">
-        <span>© 2026 大橙子🍊</span>
+        <span>© 2026 {authorName}</span>
         <Link href="/modules">按模块浏览 →</Link>
       </footer>
     </main>

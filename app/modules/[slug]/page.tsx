@@ -1,3 +1,4 @@
+import { authorName } from "../../content/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: item.name,
     description: item.copy,
     alternates: { canonical: `/modules/${item.key}/` },
-    openGraph: { title: `${item.name} | 大橙子🍊`, description: item.copy, type: "website" },
+    openGraph: { title: `${item.name} | ` + authorName, description: item.copy, type: "website" },
   };
 }
 
@@ -56,7 +57,7 @@ export default async function ModulePage({ params }: { params: Promise<{ slug: s
   return (
     <main className="module-page">
       <header className="article-site-header">
-        <Link href="/">大橙子🍊 <small>DACHENGZI</small></Link>
+        <Link href="/">{authorName} <small>DACHENGZI</small></Link>
         <Link href="/modules">全部模块 ↗</Link>
       </header>
 
@@ -95,7 +96,7 @@ export default async function ModulePage({ params }: { params: Promise<{ slug: s
       </section>
 
       <footer className="archive-footer">
-        <span>© 2026 大橙子🍊</span>
+        <span>© 2026 {authorName}</span>
         <Link href="/articles">在全部作品里检索 →</Link>
       </footer>
     </main>

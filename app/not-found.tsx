@@ -1,3 +1,4 @@
+import { authorName } from "./content/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -7,7 +8,7 @@ export default function NotFound() {
   return (
     <main className="not-found-page">
       <header className="article-site-header">
-        <Link href="/">大橙子🍊 <small>DACHENGZI</small></Link>
+        <Link href="/">{authorName} <small>DACHENGZI</small></Link>
         <Link href="/">回到首页 ↗</Link>
       </header>
       <section className="not-found-hero">

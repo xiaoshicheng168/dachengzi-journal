@@ -1,3 +1,4 @@
+import { creatorNickname, realName, siteName } from "../content/site";
 import qrcode from "qrcode-generator";
 import { publicUrl, type Card } from "./cards";
 
@@ -117,13 +118,13 @@ export async function posterImage(card:Card) {
   ctx.fillStyle=red;ctx.fillRect(-36,-36,72,72);ctx.strokeStyle=paper;ctx.lineWidth=2;
   ctx.strokeRect(-30,-30,60,60);
   ctx.textAlign="center";text(mark,0,17,"bold 48px "+kai,paper);ctx.restore();
-  text("心想世程",181,119,"bold 48px "+kai);
+  text(siteName,181,119,"bold 48px "+kai);
   ctx.textAlign="right";text(card.category+"　·　"+kind,1000,113,"30px "+kai,red,540);ctx.textAlign="left";
   rule(157);
   const brand=card.type==="brand";
   const covered=card.cover && await paintCover(ctx,card.cover,brand);
   if(brand){
-    text("你好，我是肖世程。",80,320,"41px "+kai);
+    text("你好，我是"+realName+"。",80,320,"41px "+kai);
     ["读一点世界，","玩一点创意，","做一点改变。"].forEach((line,i)=>{
       const y=505+122*i;
       text(line[0],80,y,"bold 77px "+song,red);
@@ -159,7 +160,7 @@ export async function posterImage(card:Card) {
     lines.forEach(s=>{text(s,84,y+42,"42px "+song,"#4f5146",902);y+=62});
   }
   rule(1060);
-  text("肖世程",80,1163,"bold 46px "+kai);
+  text(creatorNickname,80,1163,"bold 46px "+kai);
   if(card.date)text(card.date,273,1160,"italic 28px Georgia","#645d50");
   text(action,80,1266,"37px "+kai,red);
   text("xiaoshicheng.cn",80,1347,"italic 33px Georgia","#605b4d");
