@@ -5,6 +5,7 @@ import { media, picks, methodSlug, visit } from "../content/study";
 import { Arrow, articleUrl, asset, type Entry, type Open } from "./shared";
 import Share from "../share/Share";
 import { practice } from "../share/cards";
+import VisitSteps from "./VisitSteps";
 import Contour from "./Contour";
 
 const sections = [
@@ -79,21 +80,17 @@ function Experiment({open}: {open: Open}) {
 }
 
 function Practice({ open, catalog }: { open: Open; catalog: Entry[] }) {
-  const [step, select] = useState(0);
   const related = catalog.find(a => a.slug === "why-a-pharma-person-started-using-ai");
   return <>
     <div className="spread">
-      <div className="notepad">
-        <div className="case"><span>拜访片段 · 示例</span><p>{visit.quote}</p></div>
-        <div className="steps" role="group" aria-label="查看复盘示例">
-          {visit.steps.map(([label],i) => <button key={label} aria-pressed={step===i} onClick={() => select(i)}>0{i+1}　{label}</button>)}
-        </div>
-        <div className="response" aria-live="polite"><h3>{visit.steps[step][1]}</h3><p>{visit.steps[step][2]}</p></div>
-      </div>
+      <VisitSteps />
       <div className="editor">
         <span className="kicker">实践工作室　·　医药商业</span>
         <h2>{visit.title}</h2><p>{visit.prompt}</p>
-        <Share card={practice} label="分享这份练习" />
+        <div className="practice-links">
+          <Link href={practice.path}>查看案例<Arrow diagonal /></Link>
+          <Share card={practice} label="分享这份练习" />
+        </div>
         {catalog.some(a => a.slug === methodSlug) && <Link className="text-link" href={articleUrl(methodSlug)}>阅读复盘方法<Arrow /></Link>}
       </div>
     </div>

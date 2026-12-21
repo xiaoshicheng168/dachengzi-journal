@@ -6,7 +6,7 @@ import { profile, socials, icons } from "../content/profile";
 import { fieldNotes, media, storySlug } from "../content/study";
 import { articleUrl, asset, Arrow, labels, type Entry, type Open, type View } from "./shared";
 import Share from "../share/Share";
-import { brand, works, workCard } from "../share/cards";
+import { brand, practice, works, workCard } from "../share/cards";
 import Shelf from "./Shelf";
 
 type Props = {
@@ -50,10 +50,10 @@ function Viewer({view, open, catalog}: {view: View; open: Open; catalog: Entry[]
   }
   if (view === "all") return <div className="paper">
     <Link href="/articles/" className="row">按领域与类型浏览文章<Arrow /></Link>
-    {(["trial","film","bull"] as const).map((key,i) =>
-      <button key={key} className="row" onClick={() => open(key)}>
-        <small>{["互动实验","短片","商业图解"][i]}</small><span>{media[key].title}</span><Arrow diagonal />
-      </button>)}
+    {[...works.map(workCard), practice].map(item =>
+      <Link key={item.path} className="row" href={item.path}>
+        <small>{item.type === "practice" ? "实践案例" : item.category}</small><span>{item.title}</span><Arrow diagonal />
+      </Link>)}
     {catalog.map(item => <Link key={item.slug} href={articleUrl(item.slug)} className="row">
       <small>{item.category}</small><span>{item.title}</span><Arrow diagonal />
     </Link>)}
@@ -149,7 +149,10 @@ export default function HomePage({ catalog, fields }: Props) {
     <dialog ref={dialog} id="viewer" data-key={view} aria-labelledby="viewer-title"
       onClose={() => setView(null)} onClick={event => { if (event.target === dialog.current) close(); }}>
       <div className="tools"><span id="viewer-title">{view && labels[view]}</span>
-        {works.map(work => view===work.id && <Share key={work.id} card={workCard(work)} />)}
+        {works.map(work => view===work.id && <div className="work-actions" key={work.id}>
+          <Link href={workCard(work).path}>详情</Link>
+          <Share card={workCard(work)} />
+        </div>)}
         <button onClick={close}>关闭　×</button>
       </div>
       <div className="reader" key={view}>

@@ -22,11 +22,15 @@ export async function generateMetadata(props:Props) {
 }
 export default async function Work(props:Props) {
   const {work,card,src}=await lookup(props);
-  return <main className="work-detail">
+  return <div className="study"><main className="work-detail">
     <header><Link href="/">心想世程 · 回到书房</Link><Share card={card}/></header>
-    <h1>{card.title}</h1><p>{card.summary}</p>
+    <div className="detail-intro">
+      <span className="kicker">创意作品　·　{card.category}</span>
+      <h1>{card.title}</h1><p>{card.summary}</p>
+    </div>
     {work.id==="trial"?<iframe src={src} sandbox="allow-scripts" title={card.title}/>
       :work.id==="film"?<video controls playsInline src={src} aria-label={card.title}/>
       :<a href={src}><img alt={card.title+"图解，点按看原图"} src={src}/></a>}
-  </main>;
+    <Link href={work.id==="bull"?"/#read":"/#play"} className="detail-more">继续探索书房精选　↗</Link>
+  </main></div>;
 }

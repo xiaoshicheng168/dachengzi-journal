@@ -24,11 +24,33 @@ body:has(.share-panel[open]){overflow:hidden}
 .share-panel img{margin:18px auto 12px;max-width:100%;height:auto;display:block;-webkit-touch-callout:default}
 .share-panel .share-code{width:225px}
 .share-panel .share-poster{width:min(100%,38vh)}
-.share-save{margin-top:14px}
+.image-actions{display:flex;gap:12px;margin-top:14px}
+.image-actions>*{flex:1;border:1px solid #9e2f17}
+.share-panel .preview-note{font-size:.82rem;text-align:left}
+.share-panel img{touch-action:auto;-webkit-user-select:auto;user-select:auto}
 @media(max-width:520px){.share-panel{margin:auto 0 0;width:100vw;max-width:none;padding-bottom:env(safe-area-inset-bottom)}}
 .work-detail{max-width:960px;width:90%;margin:0 auto 70px}
-.work-detail h1{font:700 clamp(2rem,6vw,4rem)/1.35 var(--serif);margin:38px 0 18px}
-.work-detail p{font:1.18rem/1.8 var(--serif);margin:0 0 32px}
+.study .detail-intro h1{font:700 clamp(2rem,6vw,4rem)/1.35 var(--serif);margin:38px 0 18px}
+.study .detail-intro p{font:1.18rem/1.8 var(--serif);margin:0 0 32px}
 .work-detail iframe,.work-detail video,.work-detail img{width:100%;border:0;display:block}
 .work-detail iframe{height:78vh}
 .work-detail header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 0}
+.study:has(.work-detail){min-height:100vh;display:flow-root}
+.study .work-detail{max-width:880px}
+.detail-intro{padding-top:clamp(24px,5vw,50px)}
+.study .detail-intro h1{margin:14px 0 18px}
+.study .work-detail .detail-more,.study .practice-links a,.study .work-actions a{display:inline-flex;align-items:center;min-height:44px;color:#982f18}
+.study .work-detail .detail-more{margin-top:24px;border-bottom:1px solid currentColor}
+.work-actions,.practice-links{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.practice-links{margin-top:12px;font-size:.94rem}
+.study .tools .work-actions{margin-left:auto;flex-wrap:nowrap}
+.study .tools .work-actions+button{margin-left:0;white-space:nowrap}
+.study .work-detail video{max-height:72vh;background:#161d18}
+@media(max-width:420px){
+  .study .tools:has(.work-actions){gap:10px;padding-inline:10px;font-size:.84rem}
+  .study .tools .work-actions{gap:10px}
+  .study .tools .work-actions .share-launch{font-size:.84rem}
+  .study .tools:has(.work-actions)>span{letter-spacing:0}
+  .study .detail-intro p{font-size:1.04rem}
+  .share-panel .share-poster{width:min(100%,34vh)}
+}

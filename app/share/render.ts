@@ -100,9 +100,12 @@ export async function posterImage(card:Card) {
   const ctx=canvas(1080,1440);
   const [mark, kind, action]=captions[card.type];
   ctx.fillStyle=paper;ctx.fillRect(0,0,1080,1440);
+  // Repeatable paper texture. A second export should not change the artwork.
+  let seed=117;
+  const grain=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   for(let i=0;i<64000;i++){
     ctx.fillStyle=i%2?"#95764412":"#6b54340b";
-    ctx.fillRect(Math.random()*1080,Math.random()*1440,1.5,1.5);
+    ctx.fillRect(grain()*1080,grain()*1440,1.5,1.5);
   }
   function text(value:string,x:number,y:number,font:string,color=ink,max=920) {
     ctx.font=font;ctx.fillStyle=color;ctx.fillText(value,x,y,max);

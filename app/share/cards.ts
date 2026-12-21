@@ -16,7 +16,7 @@ export type Card = {
 // A preview origin must never appear in a share link or in the image itself.
 export function publicUrl(card: Card) {
   const url = new URL(card.path, "https://xiaoshicheng.cn/");
-  if (url.origin !== "https://xiaoshicheng.cn" || url.username || url.password || url.search)
+  if (url.origin !== "https://xiaoshicheng.cn" || url.username || url.password || url.search || url.hash)
     throw new Error("Invalid public route");
   return url.href;
 }
@@ -35,13 +35,13 @@ export const brand: Card = {
 };
 export const practice: Card = {
   type: "practice", title: visit.title, category: "医药商业",
-  summary: visit.prompt, path: "/#do", cover: "/assets/ink-mountains.svg",
+  summary: visit.prompt, path: "/practice/visit-review/", cover: "/assets/ink-mountains.svg",
 };
 
 export const works = [
   { id: "bull", slug: "bullwhip", category: "商业图解", summary: media.bull.summary, cover: media.bull.art },
   { id: "trial", slug: "ruler", category: "互动实验", summary: media.trial.summary, cover: "/assets/digital-mountains.svg" },
-  { id: "film", slug: "tail-weight", category: "创意短片", summary: "尾巴的重量 · 51 秒", cover: "/assets/ink-mountains.svg" },
+  { id: "film", slug: "tail-weight", category: "创意短片", summary: "一部关于长尾效应的 51 秒短片。", cover: "/assets/ink-mountains.svg" },
 ] as const;
 export function workCard(work: typeof works[number]): Card {
   return { type: "creative", title: media[work.id].title, category: work.category,

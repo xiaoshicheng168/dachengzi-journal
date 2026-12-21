@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process'
 import { readArticle } from './notion.mjs'
 const env = {...process.env}
-if (env.VERCEL && (env.VERCEL_ENV !== 'preview' || !['codex/p22-preview', 'codex/p23-study'].includes(env.VERCEL_GIT_COMMIT_REF))) {
+if (env.VERCEL && (env.VERCEL_ENV !== 'preview' || !['codex/p22-preview', 'codex/p23-study', 'codex/share-cards'].includes(env.VERCEL_GIT_COMMIT_REF))) {
   throw Error('Candidate branch only')
 }
-const mode = env.CONTENT_MODE || 'off'
+// Sharing previews use the same public static catalog as Pages. Never query Notion here.
+const sharing = env.VERCEL && env.VERCEL_GIT_COMMIT_REF === 'codex/share-cards'
+const mode = sharing ? 'off' : (env.CONTENT_MODE || 'off')
+env.NEXT_PUBLIC_SHARE_PREVIEW = '1'
 let articles = []
 env.P22_SOURCE = mode
 if (mode === 'notion') {

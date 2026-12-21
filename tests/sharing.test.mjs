@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs";
 test("every published article and creative detail has a share entry and matching canonical path",()=>{
   const paths=Array.from(readFileSync("out/sitemap.xml","utf8").matchAll(/<loc>(.*?)<\/loc>/g),
     match=>new URL(match[1]).pathname);
-  const details=paths.filter(path=>/^\/(works|articles)\/[^/]+\/$/.test(path));
-  assert.ok(details.length>=9);
+  const details=paths.filter(path=>/^\/(works|articles|practice)\/[^/]+\/$/.test(path));
+  assert.ok(details.length>=10);
+  assert.ok(details.includes("/practice/visit-review/"));
+  assert.equal(new Set(details).size,details.length);
   for (const slug of ["bullwhip","ruler","tail-weight"]) assert.ok(details.includes("/works/"+slug+"/"));
   for(const path of details) {
     const html=readFileSync("out"+path+"index.html","utf8");
@@ -18,4 +20,14 @@ test("every published article and creative detail has a share entry and matching
   assert.match(home,/分享书房/);
   assert.match(home,/分享这份练习/);
   assert.match(home,/id="do"/);
+  assert.ok(home.includes('href="/practice/visit-review/"'));
+  assert.match(readFileSync("out/practice/visit-review/index.html","utf8"),/查看复盘示例/);
+});
+import { spawnSync } from "node:child_process";
+test("share branch cannot build in Vercel production", () => {
+  const run = spawnSync(process.execPath, ["scripts/preview.mjs"], {
+    encoding:"utf8", env:{ VERCEL:"1", VERCEL_ENV:"production", VERCEL_GIT_COMMIT_REF:"codex/share-cards" },
+  });
+  assert.notEqual(run.status,0);
+  assert.match(run.stderr,/Candidate branch only/);
 });
