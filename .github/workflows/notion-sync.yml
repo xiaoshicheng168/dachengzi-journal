@@ -46,28 +46,39 @@ jobs:
             echo "No content change; skipping commit (no write-back, no deploy)."
           fi
       - name: Trigger Pages deploy and wait
+        id: deploy
         if: steps.push.outputs.changed == 'true'
         run: |
           SHA=$(git rev-parse HEAD)
           gh workflow run pages.yml --ref main -f target=root
           echo "triggered pages.yml for $SHA"
+          DEPLOYED=timeout
           for i in $(seq 1 60); do
             run=$(gh run list --workflow pages.yml --branch main --limit 1 --json headSha,status,conclusion --jq '.[0]')
             hs=$(echo "$run" | jq -r '.headSha // ""')
-            st=$(echo "$run" | jq -r '.status // ""')
             cc=$(echo "$run" | jq -r '.conclusion // ""')
-            echo "waiting: head=$hs status=$st conclusion=$cc"
+            echo "waiting: head=$hs conclusion=$cc"
             if [ "$hs" = "$SHA" ]; then
-              if [ "$cc" = "success" ]; then echo "pages deploy success"; break; fi
-              if [ "$cc" = "failure" ] || [ "$cc" = "cancelled" ]; then echo "pages deploy $cc"; break; fi
+              if [ "$cc" = "success" ]; then DEPLOYED=success; break; fi
+              if [ "$cc" = "failure" ] || [ "$cc" = "cancelled" ]; then DEPLOYED=failure; break; fi
             fi
             sleep 15
           done
-        env:
-          GH_TOKEN: ${{ github.token }}
+          echo "DEPLOYED=$DEPLOYED" >> "$GITHUB_OUTPUT"
+          echo "pages deploy result: $DEPLOYED"
+          node -e "const fs=require('fs');const p='outputs/publication/sync-result.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));d.deploy='$DEPLOYED';fs.writeFileSync(p,JSON.stringify(d,null,2));"
       - name: Verify online and write back
-        if: steps.push.outputs.changed == 'true'
+        if: steps.push.outputs.changed == 'true' && steps.deploy.outputs.DEPLOYED == 'success'
         run: node scripts/post-deploy.mjs outputs/publication/sync-result.json
+        env:
+          SITE_URL: https://xiaoshicheng.cn
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      - name: Write back deploy failure and fail
+        if: steps.push.outputs.changed == 'true' && (steps.deploy.outputs.DEPLOYED == 'failure' || steps.deploy.outputs.DEPLOYED == 'timeout')
+        run: |
+          node scripts/post-deploy.mjs outputs/publication/sync-result.json
+          echo "::error::pages deploy not successful: ${{ steps.deploy.outputs.DEPLOYED }}"
+          exit 1
         env:
           SITE_URL: https://xiaoshicheng.cn
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}

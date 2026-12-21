@@ -23,9 +23,13 @@ export async function syncAll({env = process.env, request = fetch, buildFn = bui
   const after = digest(next)
   const publishSlugs = events.filter(e => e.action === 'publish').map(e => e.slug)
   const withdrawSlugs = events.filter(e => e.action === 'withdraw').map(e => e.slug)
-  const publishes = events.filter(e => e.action === 'publish').map(e => ({
-    slug: e.slug, pageId: e.pageId, title: e.article.title, summary: e.article.summary
-  }))
+  const publishes = events.filter(e => e.action === 'publish').map(e => {
+    const last = (e.article.sections && e.article.sections.slice(-1)[0]?.text) || ''
+    return {
+      slug: e.slug, pageId: e.pageId, title: e.article.title, summary: e.article.summary,
+      bodyMarker: last.slice(0, 120)
+    }
+  })
   const withdraws = events.filter(e => e.action === 'withdraw').map(e => ({slug: e.slug, pageId: e.pageId}))
 
   const result = {changed: false, before, after, publishes, publishSlugs, withdrawSlugs, withdraws, writebacks, writebackErrors: []}

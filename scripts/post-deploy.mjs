@@ -1,25 +1,54 @@
 #!/usr/bin/env node
 // 部署后线上实测 + 回写（S4 三段成功口径：构建 → 部署 → 线上实测）。
-// 输入：stdin 或参数传入 sync 结果（publishes: [{slug, pageId, title, summary}]；withdraws: [{slug, pageId}]）。
-// 发布校验：目标 URL、标题/摘要/正文、目录（RSS/sitemap），带有限重试覆盖 CDN 缓存窗口（max-age=600）。
+// 输入：stdin 或参数传入 sync 结果（publishes: [{slug, pageId, title, summary, bodyMarker}]；withdraws: [{slug, pageId}]）。
+// 发布校验：目标 URL、标题/摘要/正文标记、目录（RSS/sitemap），带有限重试覆盖 CDN 缓存窗口（max-age=600）。
+// 正文标记：publishes 的 bodyMarker（修改后正文末段特征文本）在去除/解码 HTML 后必须实际出现，
+//           避免同标题摘要但正文不同时 CDN 旧页被误判通过。
 // 撤下校验：原 URL 404、首页/目录/RSS/sitemap 无残留。
-// 发布通过 → 回写 同步状态=已上线 + 最近同步时间；撤下生效 → 回写 已上线 + 时间；
-// 失败 → 回写 同步状态=失败 + 同步说明。仅对本次有变化的页面回写；无变化轮次不调用本脚本。
+// 成功回写：同步状态=已上线 + 最近同步时间 + 清空同步说明（避免残留 pending:<hash>）。
+// 失败回写：同步状态=失败 + 同步说明（原因）。deploy 非 success 时跳过线上实测，直接回写部署失败阶段。
+// 仅对本次有变化的页面回写；无变化轮次不调用本脚本。
+
+function decodeHtml(text) {
+  return text
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+}
 
 export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdraws = [], writebackFn,
   fetchFn = fetch, now = () => new Date().toISOString(), maxRetries = 20, retryDelayMs = 30000,
-  retryWait = ms => new Promise(r => setTimeout(r, ms))}) {
+  retryWait = ms => new Promise(r => setTimeout(r, ms)), deploy = null}) {
   const results = []
   const writeOk = async (pageId, ok, error, nowTime) => {
     const props = ok
-      ? {同步状态: {select: {name: '已上线'}}, 最近同步时间: {rich_text: [{type: 'text', text: {content: nowTime}}]}}
-      : {同步状态: {select: {name: '失败'}}, 同步说明: {rich_text: [{type: 'text', text: {content: 'online-check: ' + error}}]}}
+      ? {
+          同步状态: {select: {name: '已上线'}},
+          最近同步时间: {rich_text: [{type: 'text', text: {content: nowTime}}]},
+          同步说明: {rich_text: []}   // 成功清空旧 pending 说明
+        }
+      : {
+          同步状态: {select: {name: '失败'}},
+          同步说明: {rich_text: [{type: 'text', text: {content: 'online-check: ' + error}}]}
+        }
     let writebackError = null
     try { await writebackFn(pageId, props) } catch (err) { writebackError = err.message }
     return writebackError
   }
 
-  // —— 发布：有限重试覆盖 CDN 缓存窗口 ——
+  // —— 部署阶段失败：跳过线上实测，直接回写失败（显式终止不静默） ——
+  if (deploy && deploy !== 'success') {
+    for (const pub of publishes) {
+      const props = {同步状态: {select: {name: '失败'}},
+        同步说明: {rich_text: [{type: 'text', text: {content: 'deploy ' + deploy}}]}}
+      let writebackError = null
+      try { await writebackFn(pub.pageId, props) } catch (err) { writebackError = err.message }
+      results.push({slug: pub.slug, ok: false, error: 'deploy ' + deploy, writebackError})
+    }
+    return results
+  }
+
+  // —— 发布：有限重试覆盖 CDN 缓存窗口，并校验正文标记 ——
   for (const pub of publishes) {
     const url = baseUrl + '/articles/' + pub.slug + '/'
     let ok = false, error = null
@@ -29,8 +58,11 @@ export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdra
         const res = await fetchFn(url)
         if (!res.ok) throw Error('HTTP ' + res.status)
         const html = await res.text()
-        const missing = [pub.title, pub.summary, 'share-launch'].filter(s => !html.includes(s))
-        if (missing.length) throw Error('content mismatch: ' + missing.join(', '))
+        const decoded = decodeHtml(html)
+        const checks = [pub.title, pub.summary, 'share-launch']
+        if (pub.bodyMarker) checks.push(pub.bodyMarker)   // 正文标记（去标签解码后）
+        const missing = checks.filter(s => !decoded.includes(s))
+        if (missing.length) throw Error('content mismatch: ' + missing.map(s => s.slice(0, 30)).join(', '))
         const [rss, map] = await Promise.all([
           (await fetchFn(baseUrl + '/feed.xml')).text(),
           (await fetchFn(baseUrl + '/sitemap.xml')).text()
@@ -85,7 +117,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   const publishes = input.publishes || []
   const withdraws = input.withdraws || []
   if (!publishes.length && !withdraws.length) { console.log('no publishes/withdraws'); process.exit(0) }
-  verifyOnlineAndWriteback({baseUrl, publishes, withdraws,
+  verifyOnlineAndWriteback({baseUrl, publishes, withdraws, deploy: input.deploy || null,
     writebackFn: (id, props) => writePageProperties(process.env, id, props)})
     .then(r => {
       console.log(JSON.stringify(r, null, 2))
