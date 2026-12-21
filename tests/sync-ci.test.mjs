@@ -117,21 +117,22 @@ test('未经审核修改：sync 阶段回写待审核+待同步（写入写回�
   })
   assert.equal(result.changed, false)  // 未经审核修改 → held，快照不更新
   assert.equal(calls.length, 1)
-  assert.deepEqual(calls[0].props, {
-    审核状态: {select: {name: '待审核'}}, 同步状态: {select: {name: '待同步'}}
-  })
+  assert.equal(calls[0].props.审核状态.select.name, '待审核')
+  assert.equal(calls[0].props.同步状态.select.name, '待同步')
+  assert.ok(calls[0].props.同步说明.rich_text[0].text.content.startsWith('pending:'))
   rmSync(dir, {recursive: true, force: true})
 })
 
-// —— 部署后线上实测 + 回写（S4 三段成功口径） ——
+// —— 部署后线上实测 + 回写（S4 三段成功口径，注入 maxRetries=0 避免真实等待） ——
 
 const pub = {slug: 'a', pageId: 'id-a', title: 'T a', summary: 'S a'}
 const okHtml = `<html><title>T a</title><body>S a <button>share-launch</button></body></html>`
+const noRetry = {maxRetries: 0, retryWait: () => Promise.resolve()}
 
 test('线上通过：回写 已上线 + 最近同步时间', async () => {
   const writes = []
   const results = await verifyOnlineAndWriteback({
-    baseUrl: 'https://x.test', publishes: [pub],
+    baseUrl: 'https://x.test', publishes: [pub], ...noRetry,
     writebackFn: async (id, props) => { writes.push({id, props}) },
     fetchFn: async (url) => ({
       ok: true,
@@ -151,7 +152,7 @@ test('线上通过：回写 已上线 + 最近同步时间', async () => {
 test('部署失败（HTTP 非 2xx）：回写 失败 + 同步说明，不写已上线', async () => {
   const writes = []
   const results = await verifyOnlineAndWriteback({
-    baseUrl: 'https://x.test', publishes: [pub],
+    baseUrl: 'https://x.test', publishes: [pub], ...noRetry,
     writebackFn: async (id, props) => { writes.push({id, props}) },
     fetchFn: async () => ({ok: false, text: async () => ''})
   })
@@ -163,7 +164,7 @@ test('部署失败（HTTP 非 2xx）：回写 失败 + 同步说明，不写已�
 test('线上校验失败（内容不匹配）：回写 失败，不写已上线', async () => {
   const writes = []
   const results = await verifyOnlineAndWriteback({
-    baseUrl: 'https://x.test', publishes: [pub],
+    baseUrl: 'https://x.test', publishes: [pub], ...noRetry,
     writebackFn: async (id, props) => { writes.push({id, props}) },
     fetchFn: async (url) => ({
       ok: true,
@@ -179,12 +180,53 @@ test('线上校验失败（内容不匹配）：回写 失败，不写已上线'
 test('RSS/sitemap 缺失：回写 失败，不写已上线', async () => {
   const writes = []
   const results = await verifyOnlineAndWriteback({
-    baseUrl: 'https://x.test', publishes: [pub],
+    baseUrl: 'https://x.test', publishes: [pub], ...noRetry,
     writebackFn: async (id, props) => { writes.push({id, props}) },
     fetchFn: async (url) => ({
       ok: true,
       text: async () => url.includes('/articles/') ? okHtml : 'no-such-url'
     })
+  })
+  assert.equal(results[0].ok, false)
+  assert.equal(writes[0].props.同步状态.select.name, '失败')
+})
+
+test('发布重试：首次 404，第二次 200 才回写已上线', async () => {
+  const writes = [], attempts = []
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [pub], maxRetries: 1, retryWait: () => Promise.resolve(),
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => {
+      attempts.push(url)
+      if (attempts.filter(u => u.includes('/articles/')).length === 1) return {ok: false, text: async () => ''}
+      return {ok: true, text: async () => url.includes('/articles/') ? okHtml : 'https://x.test/articles/a/'}
+    }
+  })
+  assert.equal(results[0].ok, true)
+  assert.equal(writes[0].props.同步状态.select.name, '已上线')
+})
+
+test('撤下校验：URL 404 + 无残留 → 回写已上线', async () => {
+  const writes = []
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', withdraws: [{slug: 'gone', pageId: 'id-gone'}], ...noRetry,
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => {
+      if (url.includes('/articles/gone/')) return {ok: false, text: async () => ''}  // 404
+      return {ok: true, text: async () => 'index no gone'}
+    }
+  })
+  assert.equal(results[0].ok, true)
+  assert.equal(results[0].withdrawn, true)
+  assert.equal(writes[0].props.同步状态.select.name, '已上线')
+})
+
+test('撤下残留：URL 仍 live → 回写失败', async () => {
+  const writes = []
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', withdraws: [{slug: 'gone', pageId: 'id-gone'}], ...noRetry,
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => ({ok: true, text: async () => url.includes('/articles/gone/') ? 'still here' : 'index'})
   })
   assert.equal(results[0].ok, false)
   assert.equal(writes[0].props.同步状态.select.name, '失败')

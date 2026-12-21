@@ -9,30 +9,50 @@ const art = (slug, body) => ({
   readingTime: '5 MIN READ',
   sections: [{kind: 'paragraph', text: body}]
 })
-const page = (slug, {review = '已审核', publishState = '已发布', syncState = '', article} = {}) => ({
-  slug, pageId: 'p' + slug, review, publishState, syncState,
+const page = (slug, {review = '已审核', publishState = '已发布', syncState = '', syncNote = '', article} = {}) => ({
+  slug, pageId: 'p' + slug, review, publishState, syncState, syncNote,
   article, fingerprint: article ? contentFingerprint(article) : undefined
 })
 const snap = articles => ({articles, withdrawn: []})
 const sel = name => ({select: {name}})
+const note = text => ({rich_text: [{type: 'text', text: {content: text}}]})
 
-test('A1 直接改内容未改状态 → held + 回写待审核/待同步', () => {
+test('A1 直接改内容未改状态 → held + 回写待审核/待同步 + pending 指纹', () => {
   const v1 = art('a', 'v1'), v2 = art('a', 'v2 changed')
   const {events, writebacks} = auditPages(snap([v1]),
     [page('a', {syncState: '已上线', article: v2})])
   assert.deepEqual(events.map(e => e.action), ['hold'])
   assert.equal(writebacks.length, 1)
   assert.deepEqual(writebacks[0].properties, {
-    审核状态: sel('待审核'), 同步状态: sel('待同步')
+    审核状态: sel('待审核'), 同步状态: sel('待同步'),
+    同步说明: note('pending:' + contentFingerprint(v2))
   })
 })
 
-test('重新审核通过（同步状态=待同步 + 内容变化）→ 发布，不回写待审核', () => {
+test('重新审核通过（待同步 + pending 指纹一致）→ 发布', () => {
   const v1 = art('a', 'v1'), v2 = art('a', 'v2 reviewed')
   const {events, writebacks} = auditPages(snap([v1]),
-    [page('a', {syncState: '待同步', article: v2})])
+    [page('a', {syncState: '待同步', syncNote: 'pending:' + contentFingerprint(v2), article: v2})])
   assert.deepEqual(events.map(e => e.action), ['publish'])
   assert.equal(writebacks.length, 0)
+})
+
+test('重审后又改正文（待同步 + pending 不一致）→ 继续 hold 并更新 pending', () => {
+  const v1 = art('a', 'v1'), v2 = art('a', 'v2'), v3 = art('a', 'v3 edited after review')
+  const {events, writebacks} = auditPages(snap([v1]),
+    [page('a', {syncState: '待同步', syncNote: 'pending:' + contentFingerprint(v2), article: v3})])
+  assert.deepEqual(events.map(e => e.action), ['hold'])
+  assert.deepEqual(writebacks[0].properties, {
+    审核状态: sel('待审核'), 同步状态: sel('待同步'),
+    同步说明: note('pending:' + contentFingerprint(v3))
+  })
+})
+
+test('旧数据无 pending（待同步 + 无同步说明）→ 向后兼容发布', () => {
+  const v1 = art('a', 'v1'), v2 = art('a', 'v2')
+  const {events} = auditPages(snap([v1]),
+    [page('a', {syncState: '待同步', article: v2})])
+  assert.deepEqual(events.map(e => e.action), ['publish'])
 })
 
 test('发布后再改内容（同步状态=已上线 + 内容变化）→ 再次 held', () => {
@@ -40,9 +60,8 @@ test('发布后再改内容（同步状态=已上线 + 内容变化）→ 再次
   const {events, writebacks} = auditPages(snap([v2]),
     [page('a', {syncState: '已上线', article: v3})])
   assert.deepEqual(events.map(e => e.action), ['hold'])
-  assert.deepEqual(writebacks[0].properties, {
-    审核状态: sel('待审核'), 同步状态: sel('待同步')
-  })
+  assert.deepEqual(writebacks[0].properties.审核状态, sel('待审核'))
+  assert.deepEqual(writebacks[0].properties.同步说明, note('pending:' + contentFingerprint(v3)))
 })
 
 test('已撤下 → withdraw + 回写审核状态待审核（恢复需重审）', () => {
@@ -72,11 +91,10 @@ test('首次发布（slug 不在快照）→ publish', () => {
   assert.deepEqual(events.map(e => e.action), ['publish'])
 })
 
-test('回写字段不进内容指纹：改同步状态不改变指纹', () => {
+test('回写字段不进内容指纹：改同步状态/说明不改变指纹', () => {
   const a = art('a', 'same body')
   const f1 = contentFingerprint(a)
-  // 回写字段（审核状态/同步状态/时间）不属于 article 内容字段，指纹只覆盖内容字段
-  const withBackfill = {...a, 审核状态: '已审核', 同步状态: '已上线', 最近同步时间: 'x'}
+  const withBackfill = {...a, 审核状态: '已审核', 同步状态: '已上线', 同步说明: 'pending:xxx', 最近同步时间: 'x'}
   assert.equal(contentFingerprint(withBackfill), f1)
 })
 

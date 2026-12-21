@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
   pages: read
 
 concurrency:
@@ -24,10 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Sync + build check
-        id: sync
-        run: |
-          mkdir -p outputs/publication
-          node scripts/sync-ci.mjs | tee outputs/publication/sync-result.json
+        run: node scripts/sync-ci.mjs
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID }}
@@ -43,17 +41,26 @@ jobs:
             git add content/publications.json
             git commit -m "content: sync publications from Notion"
             git push origin HEAD:main
-            echo "Pushed new snapshot; Pages deploy triggered."
+            echo "Pushed new snapshot."
           else
             echo "No content change; skipping commit (no write-back, no deploy)."
           fi
-      - name: Wait for Pages deploy
+      - name: Trigger Pages deploy and wait
         if: steps.push.outputs.changed == 'true'
         run: |
-          for i in $(seq 1 40); do
-            status=$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '.status' 2>/dev/null || echo unknown)
-            echo "pages build status: $status"
-            [ "$status" = "built" ] && break
+          SHA=$(git rev-parse HEAD)
+          gh workflow run pages.yml --ref main -f target=root
+          echo "triggered pages.yml for $SHA"
+          for i in $(seq 1 60); do
+            run=$(gh run list --workflow pages.yml --branch main --limit 1 --json headSha,status,conclusion --jq '.[0]')
+            hs=$(echo "$run" | jq -r '.headSha // ""')
+            st=$(echo "$run" | jq -r '.status // ""')
+            cc=$(echo "$run" | jq -r '.conclusion // ""')
+            echo "waiting: head=$hs status=$st conclusion=$cc"
+            if [ "$hs" = "$SHA" ]; then
+              if [ "$cc" = "success" ]; then echo "pages deploy success"; break; fi
+              if [ "$cc" = "failure" ] || [ "$cc" = "cancelled" ]; then echo "pages deploy $cc"; break; fi
+            fi
             sleep 15
           done
         env:

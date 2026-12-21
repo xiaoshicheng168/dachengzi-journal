@@ -133,7 +133,8 @@ export async function readAllPages(env, request = fetch) {
     const review = p.审核状态?.select?.name
     const publishState = p.网站发布状态?.select?.name
     const syncState = p.同步状态?.select?.name ?? ''
-    const entry = {slug, pageId, review, publishState, syncState}
+    const syncNote = plain(p.同步说明?.rich_text ?? [])
+    const entry = {slug, pageId, review, publishState, syncState, syncNote}
     if (publishState === '已发布' && review === '已审核') {
       const article = await readBody(p, pageId, list)
       entry.article = article

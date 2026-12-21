@@ -26,8 +26,9 @@ export async function syncAll({env = process.env, request = fetch, buildFn = bui
   const publishes = events.filter(e => e.action === 'publish').map(e => ({
     slug: e.slug, pageId: e.pageId, title: e.article.title, summary: e.article.summary
   }))
+  const withdraws = events.filter(e => e.action === 'withdraw').map(e => ({slug: e.slug, pageId: e.pageId}))
 
-  const result = {changed: false, before, after, publishes, publishSlugs, withdrawSlugs, writebacks, writebackErrors: []}
+  const result = {changed: false, before, after, publishes, publishSlugs, withdrawSlugs, withdraws, writebacks, writebackErrors: []}
 
   // sync 阶段回写（held→审核状态待审核+同步状态待同步；withdraw→审核状态待审核）。
   // 回写失败（如只读集成）记录警告，不阻塞只读同步，也不污染快照。
@@ -58,17 +59,22 @@ export async function syncAll({env = process.env, request = fetch, buildFn = bui
   return result
 }
 
-// 直接运行：输出结果 JSON；构建校验失败时以非零退出（失败即停，工作流不提交）。
+// 直接运行：结果只写显式文件 outputs/publication/sync-result.json（JSON），stdout 只输出一行状态。
+// build 日志已转 stderr，不污染结果文件；构建校验失败时以非零退出（失败即停，工作流不提交）。
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const {writePageProperties} = await import('./notion.mjs')
   const canWrite = !!process.env.NOTION_TOKEN && process.env.SYNC_WRITEBACK === '1'
   syncAll({writebackFn: canWrite ? (id, props) => writePageProperties(process.env, id, props) : null})
     .then(result => {
-      console.log(json(result))
+      mkdirSync(dir, {recursive: true, mode: 0o700})
+      writeFileSync(dir + '/sync-result.json', json(result), {mode: 0o644})
+      console.log(result.changed ? 'changed' : 'unchanged')
       if (result.buildFailed) process.exitCode = 1
     })
     .catch(err => {
-      console.log(json({changed: false, error: err.message}))
+      mkdirSync(dir, {recursive: true, mode: 0o700})
+      writeFileSync(dir + '/sync-result.json', json({changed: false, error: err.message}), {mode: 0o644})
+      console.log('failed')
       process.exitCode = 1
     })
 }

@@ -45,28 +45,41 @@ export function restore(current, previous, slug) {
   return plan(current, {action:'publish', slug, article})
 }
 
-// 状态机：审核绑定版本（口径乙，可重审不循环）。
+// 从同步说明提取 held 时记录的 pending 内容指纹（pending:<64hex>）。
+function pendingFingerprint(syncNote) {
+  const m = /pending:([0-9a-f]{64})/.exec(syncNote || '')
+  return m ? m[1] : null
+}
+
+// 状态机：审核绑定版本（口径乙，可重审不循环 + pending 指纹防重审后改正文）。
 // 输入：current 快照，pages 为 readAllPages 的原始页面状态。
-// 判定规则（字段：审核状态 A、网站发布状态 P、同步状态 S、内容指纹 F）：
+// 判定规则（字段：审核状态 A、网站发布状态 P、同步状态 S、同步说明 N、内容指纹 F）：
 //   已撤下 → withdraw（回写 A=待审核，强制恢复需重审）
 //   草稿/待审核 → hold
 //   已发布+已审核：
 //     slug 不在快照 → publish（首次发布）
 //     指纹相同 → unchanged（不写不提交不构建）
-//     指纹变化 + S=待同步 → publish（重新审核后的版本）
-//     指纹变化 + S=已上线/空 → hold + 回写 A=待审核 + S=待同步（未经审核修改）
-// 回写字段（审核状态/同步状态/最近同步时间）不进入 contentFingerprint，故不会引发循环。
+//     指纹变化 + S=待同步：
+//       同步说明无 pending 或 pending == 当前指纹 → publish（重新审核后）
+//       否则（重审后又改正文）→ hold + 重置待审核 + 更新 pending
+//     指纹变化 + S=已上线/空 → hold + 回写 A=待审核 + S=待同步 + N=pending:<指纹>（未经审核修改）
+// 回写字段（审核状态/同步状态/同步说明/最近同步时间）不进入 contentFingerprint，故不会引发循环。
 export function auditPages(current, pages) {
   const fp = new Map()
   for (const a of current.articles) fp.set(a.slug, contentFingerprint(a))
   const known = new Set([...current.articles.map(a => a.slug), ...current.withdrawn])
   const events = []
   const writebacks = []
+  const pendingProps = fingerprint => ({
+    审核状态:{select:{name:'待审核'}},
+    同步状态:{select:{name:'待同步'}},
+    同步说明:{rich_text:[{type:'text', text:{content:'pending:' + fingerprint}}]}
+  })
   for (const page of pages) {
-    const {slug, pageId, review, publishState, syncState, article, fingerprint} = page
+    const {slug, pageId, review, publishState, syncState, syncNote, article, fingerprint} = page
     if (publishState === '已撤下') {
       if (known.has(slug)) {
-        events.push({action:'withdraw', slug})
+        events.push({action:'withdraw', slug, pageId})
         writebacks.push({pageId, slug, properties:{审核状态:{select:{name:'待审核'}}}})
       }
       continue
@@ -84,13 +97,16 @@ export function auditPages(current, pages) {
       continue
     }
     if (syncState === '待同步') {
-      events.push({action:'publish', slug, article, pageId})
+      const pending = pendingFingerprint(syncNote)
+      if (!pending || pending === fingerprint) {
+        events.push({action:'publish', slug, article, pageId})
+      } else {
+        events.push({action:'hold', slug})
+        writebacks.push({pageId, slug, properties: pendingProps(fingerprint)})
+      }
     } else {
       events.push({action:'hold', slug})
-      writebacks.push({pageId, slug, properties:{
-        审核状态:{select:{name:'待审核'}},
-        同步状态:{select:{name:'待同步'}}
-      }})
+      writebacks.push({pageId, slug, properties: pendingProps(fingerprint)})
     }
   }
   return {events, writebacks}
@@ -111,7 +127,8 @@ export function applyEvents(current, events) {
 export function build() {
   const env = {...process.env, PUBLICATION_STAGE:'1', CONTENT_MODE:'off', NEXT_TELEMETRY_DISABLED:'1'}
   for (const k of Object.keys(env)) if (k.startsWith('NOTION_')) delete env[k]
-  const run = spawnSync(process.execPath, ['scripts/preview.mjs'], {env, stdio:'inherit'})
+  // stdout 转发到 stderr，避免构建日志污染 CLI 的结果 JSON 输出。
+  const run = spawnSync(process.execPath, ['scripts/preview.mjs'], {env, stdio: [0, 2, 2]})
   if (run.status !== 0) throw Error('Preview failed. Public snapshot unchanged.')
 }
 
