@@ -12,6 +12,8 @@
 function decodeHtml(text) {
   return text
     .replace(/<[^>]*>/g, ' ')
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
 }
@@ -38,12 +40,17 @@ export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdra
 
   // —— 部署阶段失败：跳过线上实测，直接回写失败（显式终止不静默） ——
   if (deploy && deploy !== 'success') {
+    const props = {同步状态: {select: {name: '失败'}},
+      同步说明: {rich_text: [{type: 'text', text: {content: 'deploy ' + deploy}}]}}
     for (const pub of publishes) {
-      const props = {同步状态: {select: {name: '失败'}},
-        同步说明: {rich_text: [{type: 'text', text: {content: 'deploy ' + deploy}}]}}
       let writebackError = null
       try { await writebackFn(pub.pageId, props) } catch (err) { writebackError = err.message }
       results.push({slug: pub.slug, ok: false, error: 'deploy ' + deploy, writebackError})
+    }
+    for (const wd of withdraws) {
+      let writebackError = null
+      try { await writebackFn(wd.pageId, props) } catch (err) { writebackError = err.message }
+      results.push({slug: wd.slug, ok: false, error: 'deploy ' + deploy, writebackError, withdrawn: true})
     }
     return results
   }

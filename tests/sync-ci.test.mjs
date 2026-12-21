@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { syncAll } from '../scripts/sync-ci.mjs'
+import { syncAll, shouldWriteback } from '../scripts/sync-ci.mjs'
 import { verifyOnlineAndWriteback } from '../scripts/post-deploy.mjs'
 
 const uuid = '0123456789abcdef0123456789abcdef'
@@ -183,6 +183,22 @@ test('正文标记含 HTML 转义后仍可匹配（解码后校验）', async ()
   assert.equal(writes[0].props.同步状态.select.name, '已上线')
 })
 
+test('正文标记含数字实体 &#x27; 与 &#39; 也能匹配', async () => {
+  const writes = []
+  const numHtml = `<html><title>T a</title><body>S a <button>share-launch</button><p>It&#x27;s 甲&#39;乙 &amp; 丙</p></body></html>`
+  const p2 = {...pub, bodyMarker: "It's 甲'乙 & 丙"}
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [p2], ...noRetry,
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => ({
+      ok: true,
+      text: async () => url.includes('/articles/') ? numHtml : 'https://x.test/articles/a/'
+    })
+  })
+  assert.equal(results[0].ok, true)
+  assert.equal(writes[0].props.同步状态.select.name, '已上线')
+})
+
 test('部署失败（deploy=failure）→ 跳过线上实测，直接回写失败', async () => {
   const writes = [], fetched = []
   const results = await verifyOnlineAndWriteback({
@@ -194,6 +210,29 @@ test('部署失败（deploy=failure）→ 跳过线上实测，直接回写失�
   assert.equal(results[0].ok, false)
   assert.equal(writes[0].props.同步状态.select.name, '失败')
   assert.ok(writes[0].props.同步说明.rich_text[0].text.content.includes('deploy'))
+})
+
+test('部署失败 + 仅撤下 → withdraws 也写失败阶段', async () => {
+  const writes = []
+  const wd = {slug: 'w', pageId: 'id-w'}
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [], withdraws: [wd], deploy: 'timeout',
+    writebackFn: async (id, props) => { writes.push({id, props}) }
+  })
+  assert.equal(results.length, 1)
+  assert.equal(results[0].ok, false)
+  assert.equal(results[0].withdrawn, true)
+  assert.equal(writes[0].id, 'id-w')
+  assert.equal(writes[0].props.同步状态.select.name, '失败')
+  assert.ok(writes[0].props.同步说明.rich_text[0].text.content.includes('deploy'))
+})
+
+test('shouldWriteback：NOTION_TOKEN 存在即默认启用，SYNC_WRITEBACK=0 显式禁用', () => {
+  assert.equal(shouldWriteback({NOTION_TOKEN: 'x'}), true)
+  assert.equal(shouldWriteback({NOTION_TOKEN: 'x', SYNC_WRITEBACK: '1'}), true)
+  assert.equal(shouldWriteback({NOTION_TOKEN: 'x', SYNC_WRITEBACK: '0'}), false)
+  assert.equal(shouldWriteback({}), false)
+  assert.equal(shouldWriteback({SYNC_WRITEBACK: '1'}), false)   // 无 token 仍只读
 })
 
 test('部署失败（HTTP 非 2xx）：回写 失败 + 同步说明，不写已上线', async () => {

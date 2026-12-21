@@ -65,9 +65,15 @@ export async function syncAll({env = process.env, request = fetch, buildFn = bui
 
 // 直接运行：结果只写显式文件 outputs/publication/sync-result.json（JSON），stdout 只输出一行状态。
 // build 日志已转 stderr，不污染结果文件；构建校验失败时以非零退出（失败即停，工作流不提交）。
+// 写回开关：只要 NOTION_TOKEN 存在即默认启用 sync 阶段写回（held→待审核/待同步），
+// SYNC_WRITEBACK='0' 可显式禁用；避免依赖另一个易漏的开关导致真实 Actions 不写回。
+export function shouldWriteback(env = process.env) {
+  return !!env.NOTION_TOKEN && env.SYNC_WRITEBACK !== '0'
+}
+
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const {writePageProperties} = await import('./notion.mjs')
-  const canWrite = !!process.env.NOTION_TOKEN && process.env.SYNC_WRITEBACK === '1'
+  const canWrite = shouldWriteback(process.env)
   syncAll({writebackFn: canWrite ? (id, props) => writePageProperties(process.env, id, props) : null})
     .then(result => {
       mkdirSync(dir, {recursive: true, mode: 0o700})
