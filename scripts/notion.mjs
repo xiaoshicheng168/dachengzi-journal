@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { createHash } from 'node:crypto'
 
 // No workspace search, linked pages or external files. Read one approved article.
 const uuid = /^[a-f0-9]{32}$/
@@ -12,18 +13,36 @@ function client(env, request) {
   const source = normalized(env.NOTION_DATA_SOURCE_ID)
   const page = normalized(env.NOTION_PAGE_ID)
   if (!uuid.test(source) || !uuid.test(page) || !env.NOTION_TOKEN) throw Error('Missing Notion configuration')
-  async function list(endpoint, body) {
+  async function raw(endpoint, body) {
     const response = await request('https://api.notion.com/v1/' + endpoint, {
       method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(20000),
       headers: {Authorization: 'Bearer ' + env.NOTION_TOKEN, 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json'},
-      body: JSON.stringify(body)
+      body: body ? JSON.stringify(body) : undefined
     })
     if (!response.ok) throw Error('Notion HTTP ' + response.status)
     const data = await response.json()
-    if (data.has_more || data.request_status?.type === 'incomplete') throw Error('Incomplete Notion response')
+    if (data.request_status?.type === 'incomplete') throw Error('Incomplete Notion response')
+    return data
+  }
+  async function list(endpoint, body) {
+    const data = await raw(endpoint, body)
+    if (data.has_more) throw Error('Incomplete Notion response')
     return data.results
   }
-  return {page, source, list}
+  // 全库分页只读：遵循 has_more / next_cursor，拒绝不完整响应（由 raw 保证）。
+  async function queryAll(endpoint, body) {
+    const all = []
+    let cursor = null
+    do {
+      const q = { ...(body || {}) }
+      if (cursor) q.start_cursor = cursor
+      const data = await raw(endpoint, q)
+      all.push(...(data.results || []))
+      cursor = data.has_more ? (data.next_cursor || null) : null
+    } while (cursor)
+    return all
+  }
+  return {page, source, list, queryAll}
 }
 
 export async function readArticle(env, request = fetch) {
@@ -41,7 +60,7 @@ export async function readArticle(env, request = fetch) {
 
 async function readBody(p, page, list) {
   const slug = plain(p.slug.rich_text)
-  if (slug === 'ai-cognitive-delegation' && plain(p.唯一标识.rich_text) !== 'site:' + slug)
+  if (plain(p.唯一标识.rich_text) !== 'site:' + slug)
     throw Error('Unexpected source identifier')
   const date = p.日期.date.start
   const cover = plain(p.封面?.rich_text ?? [])
@@ -95,4 +114,46 @@ export async function readPublication(env, request = fetch) {
       !isDeepStrictEqual(row.properties, check.properties))
     throw Error('Article changed while reading. Retry after review.')
   return {action:'publish', slug, article}
+}
+
+// 全库分页只读：遍历数据源所有页面，返回每篇状态事件（publish/hold/withdraw）。
+// 空结果（异常）报错停止，不把空当撤下；无合法 slug 的非文章页面（归档/删除/模板）跳过。
+export async function readAllPages(env, request = fetch) {
+  const {source, list, queryAll} = client(env, request)
+  const rows = await queryAll('data_sources/' + source + '/query', {})
+  if (!rows.length) throw Error('Empty data source (refusing to treat as withdrawal)')
+  const events = []
+  for (const row of rows) {
+    if (row.archived || row.in_trash) continue
+    const p = row.properties
+    const slug = plain(p.slug?.rich_text ?? [])
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) continue
+    const state = p.网站发布状态?.select?.name
+    const review = p.审核状态?.select?.name
+    if (state === '已撤下') { events.push({action:'withdraw', slug}); continue }
+    if (state !== '已发布' || review !== '已审核') { events.push({action:'hold', slug}); continue }
+    const article = await readBody(p, normalized(row.id), list)
+    events.push({action:'publish', slug, article})
+  }
+  return events
+}
+
+// 内容指纹：只覆盖内容字段，不含回写字段（审核状态/网站发布状态/同步状态/同步时间）。
+export function contentFingerprint(article) {
+  const {slug, title, summary, category, module, type, tags, date, cover, sections} = article
+  return createHash('sha256').update(JSON.stringify({
+    slug, title, summary, category, module, type, tags, date, cover, sections
+  })).digest('hex')
+}
+
+// 回写单个属性（只写同步状态/最近同步时间等回写字段，不写内容字段）。
+// 需要 Notion integration 对该页面的写权限；写权限不足时如实报告，不新增账号。
+export async function writePageProperty(env, pageId, property, value, request = fetch) {
+  const response = await request('https://api.notion.com/v1/pages/' + normalized(pageId), {
+    method: 'PATCH', redirect: 'error', signal: AbortSignal.timeout(20000),
+    headers: {Authorization: 'Bearer ' + env.NOTION_TOKEN, 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json'},
+    body: JSON.stringify({properties: {[property]: value}})
+  })
+  if (!response.ok) throw Error('Notion HTTP ' + response.status)
+  return true
 }

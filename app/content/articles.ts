@@ -283,7 +283,8 @@ const preview = process.env.P22_SOURCE === "notion" && candidates.length === 1 &
   candidates[0].slug === "ai-cognitive-delegation" && managed.has(candidates[0].slug);
 const entries = release.articles.filter(a => !preview || a.slug !== candidates[0].slug);
 for (const { sections, ...item } of [...entries, ...candidates]) {
-  if (merged.has(item.slug) || withdrawn.has(item.slug)) throw Error("Duplicate or withdrawn route");
+  // 公开快照（publications.json）优先覆盖内置文章：6 篇迁入后全由快照承载，迁移前内置文章仍生效。
+  if (withdrawn.has(item.slug)) throw Error("Duplicate or withdrawn route");
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.slug) || !item.title.trim() || !item.summary.trim() ||
       !sections.length || sections.some(s => !s.text.trim() || !["paragraph","quote","bulleted_list_item","heading_2"].includes(s.kind)) ||
       (item.cover && !/^\/(assets|images)\/[\w-]+\.(jpg|png|webp)$/.test(item.cover))) throw Error("Invalid public article");

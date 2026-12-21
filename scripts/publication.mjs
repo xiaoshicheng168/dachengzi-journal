@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { readPublication } from './notion.mjs'
+import { readPublication, readAllPages } from './notion.mjs'
 
 const file = 'content/publications.json'
 const dir = 'outputs/publication'
@@ -72,7 +72,7 @@ function verify(snapshot) {
 export async function operate(args, env = process.env, request = fetch) {
   const [command, ref, target] = args
   if (!['sync','rollback'].includes(command) || env.VERCEL || env.GITHUB_ACTIONS)
-    throw Error('Local use: npm run content -- sync | rollback <snapshot sha256> <slug>')
+    throw Error('Local use: npm run content -- sync [--all] | rollback <snapshot sha256> <slug>')
   mkdirSync(dir, {recursive:true, mode:0o700})
   const lock = dir+'/running'
   mkdirSync(lock)
@@ -84,10 +84,22 @@ export async function operate(args, env = process.env, request = fetch) {
     const before = digest(current)
     let next
     if (command === 'sync') {
-      const event = await readPublication(env, (...params) => { calls++; return request(...params) })
-      slug = event.slug
-      next = plan(current, event)
-      outcome = event.action === 'hold' ? 'held' : 'unchanged'
+      if (ref === '--all') {
+        const events = await readAllPages(env, (...params) => { calls++; return request(...params) })
+        const known = new Set([...current.articles.map(a => a.slug), ...current.withdrawn])
+        next = current
+        for (const event of events) {
+          if (event.action === 'withdraw' && !known.has(event.slug)) continue
+          next = plan(next, event)
+        }
+        slug = null
+        outcome = 'unchanged'
+      } else {
+        const event = await readPublication(env, (...params) => { calls++; return request(...params) })
+        slug = event.slug
+        next = plan(current, event)
+        outcome = event.action === 'hold' ? 'held' : 'unchanged'
+      }
     } else {
       if (!/^[0-9a-f]{64}$/.test(ref) || !valid(target)) throw Error('Missing snapshot or slug')
       slug = target

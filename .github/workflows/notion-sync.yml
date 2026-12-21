@@ -1,0 +1,42 @@
+name: Notion content sync
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: notion-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sync publications.json from Notion
+        run: node scripts/sync-ci.mjs
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID }}
+          NOTION_PAGE_ID: ${{ secrets.NOTION_PAGE_ID }}
+      - name: Commit and push if changed
+        run: |
+          if [ -n "$(git status --porcelain content/publications.json)" ]; then
+            git config user.name "OpenBot"
+            git config user.email "335604065+openbotgit[bot]@users.noreply.github.com"
+            git add content/publications.json
+            git commit -m "content: sync publications from Notion"
+            git push origin HEAD:main
+            echo "Pushed new snapshot; Pages deploy triggered."
+          else
+            echo "No content change; skipping commit."
+          fi

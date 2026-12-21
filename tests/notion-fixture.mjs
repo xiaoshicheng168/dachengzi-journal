@@ -13,7 +13,7 @@ export async function demo(state = 'live') {
       标题:{title:span('本地模拟稿｜在书页边留一个问题')}, 摘要:rich('P2.2 本地链路测试 · '+revision),
       审核状态:select(state === 'draft' ? '待审核' : '已审核'),
       网站发布状态:select(state === 'withdraw' ? '已撤下' : '已发布'),
-      来源:select('测试'), 唯一标识:rich('local-demo'), 模块:select('life-notes'), 分类:select('阅读'),
+      来源:select('测试'), 唯一标识:rich('site:' + (state === 'collision' ? 'ai-cognitive-delegation' : 'reading-demo')), 模块:select('life-notes'), 分类:select('阅读'),
       类型:select('thinking'), 标签:{multi_select:[{name:'阅读'}]}, 日期:{date:{start:'2026-12-20'}},
       slug:rich(state === 'collision' ? 'ai-cognitive-delegation' : 'reading-demo')
     }
