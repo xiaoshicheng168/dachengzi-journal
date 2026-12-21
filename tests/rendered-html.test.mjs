@@ -23,10 +23,16 @@ test("exported study has navigable content before hydration", () => {
     assert.ok(home.includes(host),host);
 });
 
-test("six original articles retain individual pages, archive, RSS and sitemap", () => {
+test("original articles retain stable routes unless explicitly withdrawn", () => {
+  const {withdrawn, articles} = JSON.parse(readFileSync("content/publications.json","utf8"));
   const rss = read("feed.xml"), map = read("sitemap.xml"), archive = read("articles/index.html");
-  for (const slug of routes) {
+  for (const slug of new Set([...routes,...articles.map(a=>a.slug),...withdrawn])) {
     const path = "articles/"+slug+"/";
+    if (withdrawn.includes(slug)) {
+      assert.ok(!existsSync("out/"+path));
+      for (const output of [home,archive,rss,map]) assert.ok(!output.includes(path));
+      continue;
+    }
     assert.ok(archive.includes(path));
     const html = read(path+"index.html");
     for (const tag of ["<article>",'rel="canonical"','application/ld+json']) assert.ok(html.includes(tag),path+tag);

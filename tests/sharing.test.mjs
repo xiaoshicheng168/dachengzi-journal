@@ -6,7 +6,8 @@ test("every published article and creative detail has a share entry and matching
   const paths=Array.from(readFileSync("out/sitemap.xml","utf8").matchAll(/<loc>(.*?)<\/loc>/g),
     match=>new URL(match[1]).pathname);
   const details=paths.filter(path=>/^\/(works|articles|practice)\/[^/]+\/$/.test(path));
-  assert.ok(details.length>=10);
+  const {articles} = JSON.parse(readFileSync("content/publications.json","utf8"));
+  assert.ok(details.length>=9 + articles.length);
   assert.ok(details.includes("/practice/visit-review/"));
   assert.equal(new Set(details).size,details.length);
   for (const slug of ["bullwhip","ruler","tail-weight"]) assert.ok(details.includes("/works/"+slug+"/"));

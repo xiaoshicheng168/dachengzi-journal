@@ -102,20 +102,6 @@ const builtInArticles: BuiltInArticle[] = [
     ],
   },
   {
-    slug: "ai-cognitive-delegation",
-    title: "AI 最危险的，不是答错",
-    category: "AI 观察",
-    date: "2026.07.01",
-    readingTime: "7 MIN READ",
-    summary: "AI 可能让人把“判断答案对不对”这一步也一起外包掉。",
-    blocks: [
-      { paragraphs: ["以前我们理解思考，常说两套系统：第一套是直觉，快，凭感觉；第二套是推理，慢，要费脑子。一篇关于人类与 AI 共同决策的论文提醒我：现在还得加第三套。", "第三套不长在脑子里，而是长在手机和电脑里的 AI。"] },
-      { heading: "什么是“认知让渡”", paragraphs: ["不是把 AI 当参考，而是它一开口，你就默认它大概是对的，于是连检查都懒得检查了。", "AI 的回答通常很完整、很流畅、很像一个已经想明白的人。这会给人一种错觉：既然它都说得这么像样了，我大概不用再从头想一遍。"] },
-      { heading: "AI 还会影响你的信心", paragraphs: ["论文的三组实验共包含 1,372 人、9,593 次作答。当 AI 对时，人答得更好；当 AI 错时，人也会被一起带偏。更微妙的是，用了 AI 之后，人的信心还会变高，哪怕这次其实答错了。"], quote: "AI 最容易制造的，不是错误答案，而是“我已经想过了”的幻觉。" },
-      { heading: "我会怎么把它变成一个工作动作", paragraphs: ["下次用 AI 处理重要任务时，强制加一步：先让 AI 给答案，再要求自己写 1 条反对意见、1 条不确定点、1 条需要人工核验的地方。", "如果这三条写不出来，说明你不是在用 AI，而是在跟着 AI 走。"] },
-    ],
-  },
-  {
     slug: "learning-to-become-a-learner",
     title: "我正在学习成为一个学习者",
     category: "表达成长",
@@ -276,18 +262,31 @@ function loadMarkdownArticles(): Article[] {
 }
 
 const merged = new Map(builtInArticles.map((article) => [article.slug, normalizeArticle(article)]));
-const baselineBlocks = merged.get("ai-cognitive-delegation")?.blocks;
-for (const article of loadMarkdownArticles()) merged.set(article.slug, article);
 type Candidate = Omit<Article, "blocks"> & { sections: { kind: string; text: string }[] };
+const file = process.env.PUBLICATION_STAGE === "1" ? "outputs/publication/pending.json" : "content/publications.json";
+const release: { articles: Candidate[]; withdrawn: string[] } = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), file), "utf8")
+);
+const withdrawn = new Set(release.withdrawn);
+const managed = new Set(release.articles.map(a => a.slug));
+if (managed.size !== release.articles.length || withdrawn.size !== release.withdrawn.length ||
+    release.articles.some(a => withdrawn.has(a.slug))) throw Error("Conflicting publication records");
+for (const article of loadMarkdownArticles()) {
+  if (merged.has(article.slug) || managed.has(article.slug) || withdrawn.has(article.slug))
+    throw Error("Duplicate Markdown route");
+  merged.set(article.slug, article);
+}
 const candidates: Candidate[] = process.env.CANDIDATE_URL
   ? JSON.parse(process.env.CANDIDATE_ARTICLES || "[]") : [];
-for (const { sections, ...item } of candidates) {
-  // Only the approved P2.2 article can shadow its built-in source in memory.
-  const original = builtInArticles.find(a => a.slug === item.slug);
-  const previewOriginal = item.slug === "ai-cognitive-delegation" && original &&
-    item.title === original.title && merged.get(item.slug)?.blocks === baselineBlocks &&
-    process.env.P22_SOURCE === "notion";
-  if (merged.has(item.slug) && !previewOriginal) throw Error("Duplicate candidate slug");
+// Retain the isolated P2.2 single-page preview without resurrecting a withdrawal.
+const preview = process.env.P22_SOURCE === "notion" && candidates.length === 1 &&
+  candidates[0].slug === "ai-cognitive-delegation" && managed.has(candidates[0].slug);
+const entries = release.articles.filter(a => !preview || a.slug !== candidates[0].slug);
+for (const { sections, ...item } of [...entries, ...candidates]) {
+  if (merged.has(item.slug) || withdrawn.has(item.slug)) throw Error("Duplicate or withdrawn route");
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.slug) || !item.title.trim() || !item.summary.trim() ||
+      !sections.length || sections.some(s => !s.text.trim() || !["paragraph","quote","bulleted_list_item","heading_2"].includes(s.kind)) ||
+      (item.cover && !/^\/(assets|images)\/[\w-]+\.(jpg|png|webp)$/.test(item.cover))) throw Error("Invalid public article");
   if (!modules.some(m => m.key === item.module) || !contentTypes.some(t => t.key === item.type))
     throw Error("Invalid candidate classification");
   if ((item.type === "design" && !item.cover) || (item.cover && !fs.existsSync(path.join(process.cwd(), "public", item.cover))))
@@ -303,7 +302,15 @@ for (const { sections, ...item } of candidates) {
   merged.set(item.slug, { ...item, blocks });
 }
 // All public surfaces share this catalog, including Markdown overrides.
+const titles = new Set<string>(), bodies = new Set<string>();
+const compact = (value: string) => value.normalize("NFKC").replace(/\s/g, "").toLowerCase();
 for (const article of merged.values()) {
+  if (withdrawn.has(article.slug)) throw Error("Withdrawn article resurfaced");
+  const title = compact(article.title);
+  const body = compact(article.blocks.flatMap(b => [b.heading, ...b.paragraphs, b.quote, ...(b.list || [])]).join(""));
+  if (titles.has(title) || (body && bodies.has(body))) throw Error("Duplicate article title or body");
+  titles.add(title);
+  bodies.add(body);
   if (!modules.some(m => m.key === article.module) ||
       /stock-trading|股票交易|私人量化|量化策略|交易复盘/i.test(JSON.stringify(article))) {
     throw Error("Article outside the public catalog");

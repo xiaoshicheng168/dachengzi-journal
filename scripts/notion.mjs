@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 // No workspace search, linked pages or external files. Read one approved article.
 const uuid = /^[a-f0-9]{32}$/
 const normalized = id => id?.replaceAll('-', '').toLowerCase()
@@ -6,7 +8,7 @@ const plain = parts => parts.map(part => {
   return part.plain_text
 }).join('').trim()
 
-export async function readArticle(env, request = fetch) {
+function client(env, request) {
   const source = normalized(env.NOTION_DATA_SOURCE_ID)
   const page = normalized(env.NOTION_PAGE_ID)
   if (!uuid.test(source) || !uuid.test(page) || !env.NOTION_TOKEN) throw Error('Missing Notion configuration')
@@ -21,6 +23,11 @@ export async function readArticle(env, request = fetch) {
     if (data.has_more || data.request_status?.type === 'incomplete') throw Error('Incomplete Notion response')
     return data.results
   }
+  return {page, source, list}
+}
+
+export async function readArticle(env, request = fetch) {
+  const {page, source, list} = client(env, request)
   const rows = await list('data_sources/' + source + '/query', {filter: {and: [
     {property:'审核状态', select:{equals:'已审核'}},
     {property:'网站发布状态', select:{equals:'已发布'}}
@@ -29,7 +36,10 @@ export async function readArticle(env, request = fetch) {
     row.properties.审核状态?.select?.name === '已审核' && row.properties.网站发布状态?.select?.name === '已发布')
   if (!matches.length) return []
   if (matches.length !== 1 || normalized(matches[0].parent.data_source_id) !== source) throw Error('Unexpected page identity')
-  const p = matches[0].properties
+  return [await readBody(matches[0].properties, page, list)]
+}
+
+async function readBody(p, page, list) {
   const slug = plain(p.slug.rich_text)
   if (slug === 'ai-cognitive-delegation' && plain(p.唯一标识.rich_text) !== 'site:' + slug)
     throw Error('Unexpected source identifier')
@@ -50,5 +60,39 @@ export async function readArticle(env, request = fetch) {
     return {kind:b.type, text:plain(b[b.type].rich_text)}
    }).flatMap(s => s.text.split(/\r?\n/).map(text => ({kind:s.kind, text}))).filter(s => s.text)
   if (!article.sections.length) throw Error('Empty body')
-  return [article]
+  if (new Date(date+'T00:00:00Z').toISOString().slice(0,10) !== date) throw Error('Invalid publication date')
+  return article
+}
+
+// One explicit page per sync. Never interpret an empty/partial response as withdrawal.
+export async function readPublication(env, request = fetch) {
+  const {page, source, list} = client(env, request)
+  const slug = env.NOTION_SLUG || 'ai-cognitive-delegation'
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) throw Error('Invalid route')
+  async function metadata() {
+    const rows = await list('data_sources/' + source + '/query', {filter:{or:[
+      {property:'slug', rich_text:{equals:slug}},
+      {property:'唯一标识', rich_text:{equals:'site:' + slug}}
+    ]}})
+    if (rows.length !== 1) throw Error('Missing or duplicate article identity')
+    const row = rows[0], p = row.properties
+    if (normalized(row.id) !== page || normalized(row.parent.data_source_id) !== source ||
+        row.archived || row.in_trash || plain(p.slug.rich_text) !== slug ||
+        plain(p.唯一标识.rich_text) !== 'site:' + slug) throw Error('Article identity changed')
+    return row
+  }
+  const row = await metadata()
+  const state = row.properties.网站发布状态?.select?.name
+  const review = row.properties.审核状态?.select?.name
+  if (state === '已撤下') return {action:'withdraw', slug}
+  if (state === '草稿' || review === '待审核') return {action:'hold', slug}
+  if (state !== '已发布' || review !== '已审核') throw Error('Unknown approval state')
+  // last_edited_time may have minute precision. Never infer approval of a changed
+  // body from timestamp alone. Always read this one page, then verify its state.
+  const article = await readBody(row.properties, page, list)
+  const check = await metadata()
+  if (row.last_edited_time !== check.last_edited_time ||
+      !isDeepStrictEqual(row.properties, check.properties))
+    throw Error('Article changed while reading. Retry after review.')
+  return {action:'publish', slug, article}
 }

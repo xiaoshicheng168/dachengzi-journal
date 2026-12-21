@@ -1,0 +1,134 @@
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { readPublication } from './notion.mjs'
+
+const file = 'content/publications.json'
+const dir = 'outputs/publication'
+const pending = dir + '/pending.json'
+const json = data => JSON.stringify(data, null, 2) + '\n'
+const read = path => JSON.parse(readFileSync(path, 'utf8'))
+export const digest = data => createHash('sha256').update(json(data)).digest('hex')
+const valid = slug => typeof slug === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)
+const compact = text => text.normalize('NFKC').replace(/\s/g,'').toLowerCase()
+const body = item => compact(item.sections.map(s => s.text).join(''))
+
+export function plan(current, event) {
+  const {action, slug, article} = event
+  if (!valid(slug)) throw Error('Invalid route')
+  if (action === 'hold') return current
+  const articles = [...current.articles]
+  const withdrawn = new Set(current.withdrawn)
+  const index = articles.findIndex(a => a.slug === slug)
+  if (action === 'withdraw') {
+    if (index < 0 && !withdrawn.has(slug)) throw Error('Unknown withdrawal target')
+    if (index >= 0) articles.splice(index,1)
+    withdrawn.add(slug)
+  } else if (action === 'publish') {
+    if (article.slug !== slug) throw Error('Identity mismatch')
+    if (articles.some(a => a.slug !== slug &&
+      (compact(a.title) === compact(article.title) || body(a) === body(article))))
+      throw Error('Duplicate article title or body')
+    if (/stock-trading|股票交易|私人量化|量化策略|交易复盘/i.test(JSON.stringify(article)))
+      throw Error('Outside public catalog')
+    withdrawn.delete(slug)
+    articles[index < 0 ? articles.length : index] = article
+  } else throw Error('Unknown action')
+  return {articles, withdrawn:[...withdrawn].sort()}
+}
+
+export function restore(current, previous, slug) {
+  const article = previous.articles.find(a => a.slug === slug)
+  if (!article || !current.articles.some(a => a.slug === slug))
+    throw Error('Restoring withdrawn content requires renewed publication approval')
+  return plan(current, {action:'publish', slug, article})
+}
+
+function build() {
+  const env = {...process.env, PUBLICATION_STAGE:'1', CONTENT_MODE:'off', NEXT_TELEMETRY_DISABLED:'1'}
+  for (const k of Object.keys(env)) if (k.startsWith('NOTION_')) delete env[k]
+  const run = spawnSync(process.execPath, ['scripts/preview.mjs'], {env, stdio:'inherit'})
+  if (run.status !== 0) throw Error('Preview failed. Public snapshot unchanged.')
+}
+
+function verify(snapshot) {
+  const out = f => readFileSync('out/' + f, 'utf8')
+  const archive = out('articles/index.html'), rss = out('feed.xml'), map = out('sitemap.xml')
+  for (const a of snapshot.articles) {
+    const path = '/articles/' + a.slug + '/'
+    if (!archive.includes(path) || rss.split(path+'</link>').length !== 2 ||
+        map.split(path+'</loc>').length !== 2 || !out(path.slice(1)+'index.html').includes('share-launch'))
+      throw Error('Incomplete published route')
+  }
+  for (const slug of snapshot.withdrawn) {
+    const path = '/articles/' + slug + '/'
+    if (existsSync('out'+path) || [archive,rss,map,out('index.html')].some(s => s.includes(path)))
+      throw Error('Withdrawal incomplete')
+  }
+}
+
+// Only change a local public file after export succeeds. No git push or remote write.
+export async function operate(args, env = process.env, request = fetch) {
+  const [command, ref, target] = args
+  if (!['sync','rollback'].includes(command) || env.VERCEL || env.GITHUB_ACTIONS)
+    throw Error('Local use: npm run content -- sync | rollback <snapshot sha256> <slug>')
+  mkdirSync(dir, {recursive:true, mode:0o700})
+  const lock = dir+'/running'
+  mkdirSync(lock)
+  let calls = 0, builds = 0
+  const start = Date.now()
+  let outcome = 'failed', slug
+  try {
+    const current = read(file)
+    const before = digest(current)
+    let next
+    if (command === 'sync') {
+      const event = await readPublication(env, (...params) => { calls++; return request(...params) })
+      slug = event.slug
+      next = plan(current, event)
+      outcome = event.action === 'hold' ? 'held' : 'unchanged'
+    } else {
+      if (!/^[0-9a-f]{64}$/.test(ref) || !valid(target)) throw Error('Missing snapshot or slug')
+      slug = target
+      const previous = read(dir+'/'+ref+'.json')
+      if (digest(previous) !== ref) throw Error('Snapshot verification failed')
+      next = restore(current, previous, slug)
+      outcome = 'unchanged'
+    }
+    const after = digest(next)
+    if (before !== after) {
+      outcome = 'failed'
+      writeFileSync(pending, json(next), {mode:0o600})
+      builds++
+      build()
+      verify(next)
+      if (digest(read(file)) !== before || digest(read(pending)) !== after)
+        throw Error('Concurrent change. Inspect and retry.')
+      writeFileSync(dir+'/'+before+'.json', json(current), {mode:0o600})
+      renameSync(pending,file)
+      outcome = command === 'rollback' ? 'rolled-back' : 'staged'
+    }
+    return {slug, before, after, outcome}
+  } finally {
+    rmSync(pending,{force:true})
+
+    const usage = {at:new Date().toISOString(),slug,command,outcome,elapsedMs:Date.now()-start,
+      contentKey:slug ? 'site:'+slug : null, builds, platform:'local',
+      notionRequests:calls, model:null, inputTokens:0,outputTokens:0,modelApiCash:0,
+      mediaGenerationCash:0,manualMinutes:null,subscriptionAllocation:null,otherApiCash:null,
+      retryCost:null,scope:'content-sync-only'}
+    try {
+      writeFileSync(dir+'/last-run.json',json(usage),{mode:0o600})
+    } finally {
+      rmSync(lock,{recursive:true,force:true})
+    }
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  operate(process.argv.slice(2)).then(r => console.log(json(r))).catch(err => {
+    console.error(err.message)
+    process.exitCode = 1
+  })
+}

@@ -1,0 +1,66 @@
+{
+  "articles": [
+    {
+      "slug": "ai-cognitive-delegation",
+      "title": "AI 最危险的，不是答错",
+      "summary": "AI 可能让人把“判断答案对不对”这一步也一起外包掉。",
+      "category": "AI 观察",
+      "module": "ai-brain",
+      "type": "thinking",
+      "tags": [
+        "AI",
+        "思考"
+      ],
+      "date": "2026.07.01",
+      "cover": "",
+      "readingTime": "7 MIN READ",
+      "sections": [
+        {
+          "kind": "paragraph",
+          "text": "以前我们理解思考，常说两套系统：第一套是直觉，快，凭感觉；第二套是推理，慢，要费脑子。一篇关于人类与 AI 共同决策的论文提醒我：现在还得加第三套。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "第三套不长在脑子里，而是长在手机和电脑里的 AI。"
+        },
+        {
+          "kind": "heading_2",
+          "text": "什么是“认知让渡”"
+        },
+        {
+          "kind": "paragraph",
+          "text": "不是把 AI 当参考，而是它一开口，你就默认它大概是对的，于是连检查都懒得检查了。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "AI 的回答通常很完整、很流畅、很像一个已经想明白的人。这会给人一种错觉：既然它都说得这么像样了，我大概不用再从头想一遍。"
+        },
+        {
+          "kind": "heading_2",
+          "text": "AI 还会影响你的信心"
+        },
+        {
+          "kind": "paragraph",
+          "text": "论文的三组实验共包含 1,372 人、9,593 次作答。当 AI 对时，人答得更好；当 AI 错时，人也会被一起带偏。更微妙的是，用了 AI 之后，人的信心还会变高，哪怕这次其实答错了。"
+        },
+        {
+          "kind": "quote",
+          "text": "AI 最容易制造的，不是错误答案，而是“我已经想过了”的幻觉。"
+        },
+        {
+          "kind": "heading_2",
+          "text": "我会怎么把它变成一个工作动作"
+        },
+        {
+          "kind": "paragraph",
+          "text": "下次用 AI 处理重要任务时，强制加一步：先让 AI 给答案，再要求自己写 1 条反对意见、1 条不确定点、1 条需要人工核验的地方。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "如果这三条写不出来，说明你不是在用 AI，而是在跟着 AI 走。"
+        }
+      ]
+    }
+  ],
+  "withdrawn": []
+}
