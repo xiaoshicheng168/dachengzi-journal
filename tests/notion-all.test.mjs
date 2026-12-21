@@ -44,25 +44,34 @@ function mockFetch(rowsByCursor) {
   }
 }
 
-test('readAllPages：分页遍历 has_more/next_cursor，返回 publish 事件', async () => {
+test('readAllPages：分页遍历 has_more/next_cursor，返回原始页面状态 + 内容指纹', async () => {
   const rowsByCursor = {
     '': {rows:[page('c'.repeat(32),'post-one')], next:'cur1'},
     'cur1': {rows:[page('d'.repeat(32),'post-two')], next:null},
   }
-  const events = await readAllPages(env, mockFetch(rowsByCursor))
-  assert.equal(events.length, 2)
-  assert.deepEqual(events.map(e => [e.action, e.slug]), [['publish','post-one'],['publish','post-two']])
-  assert.equal(events[0].article.sections[0].text, '正文 post-one')
+  const pages = await readAllPages(env, mockFetch(rowsByCursor))
+  assert.equal(pages.length, 2)
+  assert.deepEqual(pages.map(e => e.slug), ['post-one','post-two'])
+  assert.equal(pages[0].article.sections[0].text, '正文 post-one')
+  assert.equal(pages[0].publishState, '已发布')
+  assert.equal(pages[0].review, '已审核')
+  assert.ok(/^[0-9a-f]{64}$/.test(pages[0].fingerprint))
 })
 
-test('readAllPages：hold（待审核）与 withdraw（已撤下）事件', async () => {
+test('readAllPages：草稿/待审核与已撤下 不读正文（article 为空）', async () => {
   const rowsByCursor = { '': {rows:[
-    page('c'.repeat(32),'post-one'),                       // publish
-    page('d'.repeat(32),'post-two','草稿','待审核'),        // hold
-    page('e'.repeat(32),'post-three','已撤下','已审核'),    // withdraw
+    page('c'.repeat(32),'post-one'),                       // 已发布+已审核 → 有正文
+    page('d'.repeat(32),'post-two','草稿','待审核'),        // 草稿 → 无正文
+    page('e'.repeat(32),'post-three','已撤下','已审核'),    // 已撤下 → 无正文
   ], next:null} }
-  const events = await readAllPages(env, mockFetch(rowsByCursor))
-  assert.deepEqual(events.map(e => e.action), ['publish','hold','withdraw'])
+  const pages = await readAllPages(env, mockFetch(rowsByCursor))
+  assert.equal(pages[0].slug, 'post-one')
+  assert.ok(pages[0].article)
+  assert.equal(pages[1].slug, 'post-two')
+  assert.equal(pages[1].article, undefined)
+  assert.equal(pages[1].publishState, '草稿')
+  assert.equal(pages[2].slug, 'post-three')
+  assert.equal(pages[2].publishState, '已撤下')
 })
 
 test('readAllPages：空结果报错（不把空当撤下）', async () => {
@@ -74,9 +83,9 @@ test('readAllPages：无合法 slug 的非文章页面跳过', async () => {
   stray.properties.slug = rich('')
   stray.properties.唯一标识 = rich('')
   const rowsByCursor = { '': {rows:[stray, page('c'.repeat(32),'post-one')], next:null} }
-  const events = await readAllPages(env, mockFetch(rowsByCursor))
-  assert.equal(events.length, 1)
-  assert.equal(events[0].slug, 'post-one')
+  const pages = await readAllPages(env, mockFetch(rowsByCursor))
+  assert.equal(pages.length, 1)
+  assert.equal(pages[0].slug, 'post-one')
 })
 
 test('readAllPages：唯一标识非 site:slug 报错（泛化校验）', async () => {

@@ -116,26 +116,32 @@ export async function readPublication(env, request = fetch) {
   return {action:'publish', slug, article}
 }
 
-// 全库分页只读：遍历数据源所有页面，返回每篇状态事件（publish/hold/withdraw）。
+// 全库分页只读：遍历数据源所有页面，返回每篇原始状态供状态机判定（不在此判定）。
 // 空结果（异常）报错停止，不把空当撤下；无合法 slug 的非文章页面（归档/删除/模板）跳过。
+// article / fingerprint 仅在 已发布+已审核 时计算（需读正文）。
 export async function readAllPages(env, request = fetch) {
   const {source, list, queryAll} = client(env, request)
   const rows = await queryAll('data_sources/' + source + '/query', {})
   if (!rows.length) throw Error('Empty data source (refusing to treat as withdrawal)')
-  const events = []
+  const pages = []
   for (const row of rows) {
     if (row.archived || row.in_trash) continue
     const p = row.properties
     const slug = plain(p.slug?.rich_text ?? [])
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) continue
-    const state = p.网站发布状态?.select?.name
+    const pageId = normalized(row.id)
     const review = p.审核状态?.select?.name
-    if (state === '已撤下') { events.push({action:'withdraw', slug}); continue }
-    if (state !== '已发布' || review !== '已审核') { events.push({action:'hold', slug}); continue }
-    const article = await readBody(p, normalized(row.id), list)
-    events.push({action:'publish', slug, article})
+    const publishState = p.网站发布状态?.select?.name
+    const syncState = p.同步状态?.select?.name ?? ''
+    const entry = {slug, pageId, review, publishState, syncState}
+    if (publishState === '已发布' && review === '已审核') {
+      const article = await readBody(p, pageId, list)
+      entry.article = article
+      entry.fingerprint = contentFingerprint(article)
+    }
+    pages.push(entry)
   }
-  return events
+  return pages
 }
 
 // 内容指纹：只覆盖内容字段，不含回写字段（审核状态/网站发布状态/同步状态/同步时间）。
@@ -149,10 +155,15 @@ export function contentFingerprint(article) {
 // 回写单个属性（只写同步状态/最近同步时间等回写字段，不写内容字段）。
 // 需要 Notion integration 对该页面的写权限；写权限不足时如实报告，不新增账号。
 export async function writePageProperty(env, pageId, property, value, request = fetch) {
+  return writePageProperties(env, pageId, {[property]: value}, request)
+}
+
+// 批量回写多个属性（只写回写字段，不写内容字段）。
+export async function writePageProperties(env, pageId, properties, request = fetch) {
   const response = await request('https://api.notion.com/v1/pages/' + normalized(pageId), {
     method: 'PATCH', redirect: 'error', signal: AbortSignal.timeout(20000),
     headers: {Authorization: 'Bearer ' + env.NOTION_TOKEN, 'Notion-Version': '2025-09-03', 'Content-Type': 'application/json'},
-    body: JSON.stringify({properties: {[property]: value}})
+    body: JSON.stringify({properties})
   })
   if (!response.ok) throw Error('Notion HTTP ' + response.status)
   return true

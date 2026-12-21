@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pages: read
 
 concurrency:
   group: notion-sync
@@ -22,15 +23,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Sync publications.json from Notion
-        run: node scripts/sync-ci.mjs
+      - name: Sync + build check
+        id: sync
+        run: |
+          mkdir -p outputs/publication
+          node scripts/sync-ci.mjs | tee outputs/publication/sync-result.json
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID }}
           NOTION_PAGE_ID: ${{ secrets.NOTION_PAGE_ID }}
       - name: Commit and push if changed
+        id: push
         run: |
-          if [ -n "$(git status --porcelain content/publications.json)" ]; then
+          CHANGED=$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync('outputs/publication/sync-result.json','utf8')).changed))")
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+          if [ "$CHANGED" = "true" ]; then
             git config user.name "OpenBot"
             git config user.email "335604065+openbotgit[bot]@users.noreply.github.com"
             git add content/publications.json
@@ -38,5 +45,22 @@ jobs:
             git push origin HEAD:main
             echo "Pushed new snapshot; Pages deploy triggered."
           else
-            echo "No content change; skipping commit."
+            echo "No content change; skipping commit (no write-back, no deploy)."
           fi
+      - name: Wait for Pages deploy
+        if: steps.push.outputs.changed == 'true'
+        run: |
+          for i in $(seq 1 40); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '.status' 2>/dev/null || echo unknown)
+            echo "pages build status: $status"
+            [ "$status" = "built" ] && break
+            sleep 15
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Verify online and write back
+        if: steps.push.outputs.changed == 'true'
+        run: node scripts/post-deploy.mjs outputs/publication/sync-result.json
+        env:
+          SITE_URL: https://xiaoshicheng.cn
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}

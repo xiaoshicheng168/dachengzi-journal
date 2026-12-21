@@ -1,25 +1,74 @@
 #!/usr/bin/env node
-// CI 全库同步：读 Notion 官方 API 全库 → 生成/比对 publications.json 快照。
-// 仅在内容有变化时写回快照；不 build、不 push（提交与触发 Pages 由 GitHub Actions 工作流负责）。
-// 回写字段（同步状态/最近同步时间）不进入内容指纹，故不会引发重复循环。
-import { readFileSync, writeFileSync } from 'node:fs'
+// CI 全库同步（S2+S3+S4 接线）：
+// 1. 读全库（readAllPages）+ 快照 → auditPages 状态机（审核绑定版本）→ next 快照 + 回写计划。
+// 2. 有内容变化：提交前构建/导出校验；失败不提交、不覆盖线上快照。
+// 3. 输出 JSON：changed/unchanged + 回写计划（sync 阶段回写 + 部署后回写 publishSlugs）。
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { readAllPages } from './notion.mjs'
-import { plan, digest } from './publication.mjs'
+import { auditPages, applyEvents, digest, build, verify } from './publication.mjs'
 
 const file = 'content/publications.json'
-const current = JSON.parse(readFileSync(file, 'utf8'))
-const events = await readAllPages(process.env)
-const known = new Set([...current.articles.map(a => a.slug), ...current.withdrawn])
-let next = current
-for (const event of events) {
-  if (event.action === 'withdraw' && !known.has(event.slug)) continue
-  next = plan(next, event)
+const dir = 'outputs/publication'
+const pending = dir + '/pending.json'
+const json = data => JSON.stringify(data, null, 2) + '\n'
+
+// 可注入依赖（build/verify/writeback/file/request），便于 mock 测试。
+export async function syncAll({env = process.env, request = fetch, buildFn = build,
+  verifyFn = verify, writebackFn = null, file: filePath = file} = {}) {
+  const current = JSON.parse(readFileSync(filePath, 'utf8'))
+  const pages = await readAllPages(env, request)
+  const {events, writebacks} = auditPages(current, pages)
+  const next = applyEvents(current, events)
+  const before = digest(current)
+  const after = digest(next)
+  const publishSlugs = events.filter(e => e.action === 'publish').map(e => e.slug)
+  const withdrawSlugs = events.filter(e => e.action === 'withdraw').map(e => e.slug)
+  const publishes = events.filter(e => e.action === 'publish').map(e => ({
+    slug: e.slug, pageId: e.pageId, title: e.article.title, summary: e.article.summary
+  }))
+
+  const result = {changed: false, before, after, publishes, publishSlugs, withdrawSlugs, writebacks, writebackErrors: []}
+
+  // sync 阶段回写（held→审核状态待审核+同步状态待同步；withdraw→审核状态待审核）。
+  // 回写失败（如只读集成）记录警告，不阻塞只读同步，也不污染快照。
+  if (writebackFn) {
+    for (const wb of writebacks) {
+      try { await writebackFn(wb.pageId, wb.properties) }
+      catch (err) { result.writebackErrors.push({slug: wb.slug, error: err.message}) }
+    }
+  }
+
+  if (before !== after) {
+    mkdirSync(dir, {recursive: true, mode: 0o700})
+    writeFileSync(pending, json(next), {mode: 0o600})
+    try {
+      buildFn(next)      // 提交前构建校验；失败抛错，不写快照
+      verifyFn(next)     // 导出校验（文章路由/RSS/sitemap/withdrawal）
+    } catch (err) {
+      rmSync(pending, {force: true})
+      result.changed = false
+      result.buildFailed = true
+      result.error = err.message
+      return result
+    }
+    writeFileSync(filePath, json(next), {mode: 0o644})  // 校验通过才写快照
+    rmSync(pending, {force: true})
+    result.changed = true
+  }
+  return result
 }
-const before = digest(current)
-const after = digest(next)
-if (before !== after) {
-  writeFileSync(file, JSON.stringify(next, null, 2) + '\n', {mode: 0o644})
-  console.log(`changed ${before.slice(0, 12)} -> ${after.slice(0, 12)}`)
-} else {
-  console.log('unchanged')
+
+// 直接运行：输出结果 JSON；构建校验失败时以非零退出（失败即停，工作流不提交）。
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
+  const {writePageProperties} = await import('./notion.mjs')
+  const canWrite = !!process.env.NOTION_TOKEN && process.env.SYNC_WRITEBACK === '1'
+  syncAll({writebackFn: canWrite ? (id, props) => writePageProperties(process.env, id, props) : null})
+    .then(result => {
+      console.log(json(result))
+      if (result.buildFailed) process.exitCode = 1
+    })
+    .catch(err => {
+      console.log(json({changed: false, error: err.message}))
+      process.exitCode = 1
+    })
 }

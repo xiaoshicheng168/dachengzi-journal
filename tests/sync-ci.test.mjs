@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { syncAll } from '../scripts/sync-ci.mjs'
+import { verifyOnlineAndWriteback } from '../scripts/post-deploy.mjs'
+
+const uuid = '0123456789abcdef0123456789abcdef'
+const env = {NOTION_TOKEN: 'x', NOTION_DATA_SOURCE_ID: uuid, NOTION_PAGE_ID: uuid}
+
+function makeRow(slug, {body = 'v1', review = '已审核', publishState = '已发布', syncState = ''} = {}) {
+  return {
+    id: 'id-' + slug, archived: false, in_trash: false, parent: {data_source_id: uuid},
+    properties: {
+      slug: {rich_text: [{type: 'text', plain_text: slug}]},
+      唯一标识: {rich_text: [{type: 'text', plain_text: 'site:' + slug}]},
+      标题: {title: [{type: 'text', plain_text: 'T ' + slug}]},
+      摘要: {rich_text: [{type: 'text', plain_text: 'S ' + slug}]},
+      分类: {select: {name: 'AI 观察'}},
+      模块: {select: {name: 'ai-brain'}},
+      类型: {select: {name: 'thinking'}},
+      标签: {multi_select: []},
+      日期: {date: {start: '2026-07-01'}},
+      封面: {rich_text: []},
+      来源: {select: {name: '飞书'}},
+      审核状态: {select: {name: review}},
+      网站发布状态: {select: {name: publishState}},
+      同步状态: syncState ? {select: {name: syncState}} : null
+    },
+    _blocks: [{type: 'paragraph', paragraph: {rich_text: [{type: 'text', plain_text: body}]}, archived: false, in_trash: false}]
+  }
+}
+
+function mockNotion(rows) {
+  return async (url) => {
+    const u = url.replace('https://api.notion.com/v1/', '')
+    if (u.startsWith('data_sources/')) {
+      return {ok: true, json: async () => ({results: rows, has_more: false, next_cursor: null, request_status: {type: 'complete'}})}
+    }
+    if (u.startsWith('blocks/')) {
+      const pageId = u.split('/')[1]
+      const row = rows.find(r => r.id === pageId || r.id.replaceAll('-', '') === pageId)
+      return {ok: true, json: async () => ({results: row?._blocks || [], has_more: false, request_status: {type: 'complete'}})}
+    }
+    throw Error('unexpected ' + u)
+  }
+}
+
+const art = (slug, body) => ({
+  slug, title: 'T ' + slug, summary: 'S ' + slug, category: 'AI 观察',
+  module: 'ai-brain', type: 'thinking', tags: [], date: '2026.07.01', cover: '',
+  readingTime: '5 MIN READ', sections: [{kind: 'paragraph', text: body}]
+})
+const snap = v => JSON.stringify({articles: [art('a', v)], withdrawn: []}, null, 2) + '\n'
+
+function tmpFile() {
+  const dir = mkdtempSync(join(tmpdir(), 'sync-ci-'))
+  const file = join(dir, 'publications.json')
+  return {dir, file}
+}
+
+test('构建前失败：不写快照、不提交（文件保持原样）', async () => {
+  const {dir, file} = tmpFile()
+  writeFileSync(file, snap('v1'))
+  const result = await syncAll({
+    env, file,
+    request: mockNotion([makeRow('a', {body: 'v2 reviewed', syncState: '待同步'})]),
+    buildFn: () => { throw Error('build failed') },
+    verifyFn: () => {}
+  })
+  assert.equal(result.buildFailed, true)
+  assert.equal(result.changed, false)
+  assert.equal(readFileSync(file, 'utf8'), snap('v1'))  // 未覆盖
+  rmSync(dir, {recursive: true, force: true})
+})
+
+test('构建通过：写快照（changed=true）', async () => {
+  const {dir, file} = tmpFile()
+  writeFileSync(file, snap('v1'))
+  const result = await syncAll({
+    env, file,
+    request: mockNotion([makeRow('a', {body: 'v2 reviewed', syncState: '待同步'})]),
+    buildFn: () => {}, verifyFn: () => {}
+  })
+  assert.equal(result.changed, true)
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).articles[0].sections[0].text, 'v2 reviewed')
+  rmSync(dir, {recursive: true, force: true})
+})
+
+test('无变化：不产生写回、不构建、不提交', async () => {
+  const {dir, file} = tmpFile()
+  writeFileSync(file, snap('v1'))
+  let built = false, written = false
+  const result = await syncAll({
+    env, file,
+    request: mockNotion([makeRow('a', {body: 'v1', syncState: '已上线'})]),
+    buildFn: () => { built = true }, verifyFn: () => {},
+    writebackFn: async () => { written = true }
+  })
+  assert.equal(result.changed, false)
+  assert.equal(built, false)
+  assert.equal(written, false)
+  assert.equal(readFileSync(file, 'utf8'), snap('v1'))
+  rmSync(dir, {recursive: true, force: true})
+})
+
+test('未经审核修改：sync 阶段回写待审核+待同步（写入写回函数）', async () => {
+  const {dir, file} = tmpFile()
+  writeFileSync(file, snap('v1'))
+  const calls = []
+  const result = await syncAll({
+    env, file,
+    request: mockNotion([makeRow('a', {body: 'v2 changed', syncState: '已上线'})]),
+    buildFn: () => {}, verifyFn: () => {},
+    writebackFn: async (id, props) => { calls.push({id, props}) }
+  })
+  assert.equal(result.changed, false)  // 未经审核修改 → held，快照不更新
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0].props, {
+    审核状态: {select: {name: '待审核'}}, 同步状态: {select: {name: '待同步'}}
+  })
+  rmSync(dir, {recursive: true, force: true})
+})
+
+// —— 部署后线上实测 + 回写（S4 三段成功口径） ——
+
+const pub = {slug: 'a', pageId: 'id-a', title: 'T a', summary: 'S a'}
+const okHtml = `<html><title>T a</title><body>S a <button>share-launch</button></body></html>`
+
+test('线上通过：回写 已上线 + 最近同步时间', async () => {
+  const writes = []
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [pub],
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => ({
+      ok: true,
+      text: async () => url.includes('/articles/') ? okHtml
+        : (url.includes('feed.xml') ? 'https://x.test/articles/a/' : 'https://x.test/articles/a/')
+    }),
+    now: () => '2026-12-22T10:00:00Z'
+  })
+  assert.equal(results[0].ok, true)
+  assert.equal(writes.length, 1)
+  assert.deepEqual(writes[0].props, {
+    同步状态: {select: {name: '已上线'}},
+    最近同步时间: {rich_text: [{type: 'text', text: {content: '2026-12-22T10:00:00Z'}}]}
+  })
+})
+
+test('部署失败（HTTP 非 2xx）：回写 失败 + 同步说明，不写已上线', async () => {
+  const writes = []
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [pub],
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async () => ({ok: false, text: async () => ''})
+  })
+  assert.equal(results[0].ok, false)
+  assert.equal(writes[0].props.同步状态.select.name, '失败')
+  assert.ok(writes[0].props.同步说明.rich_text[0].text.content.includes('HTTP'))
+})
+
+test('线上校验失败（内容不匹配）：回写 失败，不写已上线', async () => {
+  const writes = []
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [pub],
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => ({
+      ok: true,
+      text: async () => url.includes('/articles/') ? '<html>wrong</html>'
+        : 'https://x.test/articles/a/'
+    })
+  })
+  assert.equal(results[0].ok, false)
+  assert.equal(writes[0].props.同步状态.select.name, '失败')
+  assert.ok(writes[0].props.同步说明.rich_text[0].text.content.includes('content mismatch'))
+})
+
+test('RSS/sitemap 缺失：回写 失败，不写已上线', async () => {
+  const writes = []
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [pub],
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => ({
+      ok: true,
+      text: async () => url.includes('/articles/') ? okHtml : 'no-such-url'
+    })
+  })
+  assert.equal(results[0].ok, false)
+  assert.equal(writes[0].props.同步状态.select.name, '失败')
+})

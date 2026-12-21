@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { readPublication, readAllPages } from './notion.mjs'
+import { readPublication, readAllPages, contentFingerprint } from './notion.mjs'
 
 const file = 'content/publications.json'
 const dir = 'outputs/publication'
@@ -45,14 +45,77 @@ export function restore(current, previous, slug) {
   return plan(current, {action:'publish', slug, article})
 }
 
-function build() {
+// 状态机：审核绑定版本（口径乙，可重审不循环）。
+// 输入：current 快照，pages 为 readAllPages 的原始页面状态。
+// 判定规则（字段：审核状态 A、网站发布状态 P、同步状态 S、内容指纹 F）：
+//   已撤下 → withdraw（回写 A=待审核，强制恢复需重审）
+//   草稿/待审核 → hold
+//   已发布+已审核：
+//     slug 不在快照 → publish（首次发布）
+//     指纹相同 → unchanged（不写不提交不构建）
+//     指纹变化 + S=待同步 → publish（重新审核后的版本）
+//     指纹变化 + S=已上线/空 → hold + 回写 A=待审核 + S=待同步（未经审核修改）
+// 回写字段（审核状态/同步状态/最近同步时间）不进入 contentFingerprint，故不会引发循环。
+export function auditPages(current, pages) {
+  const fp = new Map()
+  for (const a of current.articles) fp.set(a.slug, contentFingerprint(a))
+  const known = new Set([...current.articles.map(a => a.slug), ...current.withdrawn])
+  const events = []
+  const writebacks = []
+  for (const page of pages) {
+    const {slug, pageId, review, publishState, syncState, article, fingerprint} = page
+    if (publishState === '已撤下') {
+      if (known.has(slug)) {
+        events.push({action:'withdraw', slug})
+        writebacks.push({pageId, slug, properties:{审核状态:{select:{name:'待审核'}}}})
+      }
+      continue
+    }
+    if (publishState !== '已发布' || review !== '已审核') {
+      events.push({action:'hold', slug})
+      continue
+    }
+    if (!fp.has(slug)) {
+      events.push({action:'publish', slug, article, pageId})
+      continue
+    }
+    if (fingerprint === fp.get(slug)) {
+      events.push({action:'unchanged', slug})
+      continue
+    }
+    if (syncState === '待同步') {
+      events.push({action:'publish', slug, article, pageId})
+    } else {
+      events.push({action:'hold', slug})
+      writebacks.push({pageId, slug, properties:{
+        审核状态:{select:{name:'待审核'}},
+        同步状态:{select:{name:'待同步'}}
+      }})
+    }
+  }
+  return {events, writebacks}
+}
+
+// 应用状态机事件到快照：unchanged 跳过，withdraw 仅对已知 slug 生效。
+export function applyEvents(current, events) {
+  const known = new Set([...current.articles.map(a => a.slug), ...current.withdrawn])
+  let next = current
+  for (const event of events) {
+    if (event.action === 'unchanged') continue
+    if (event.action === 'withdraw' && !known.has(event.slug)) continue
+    next = plan(next, event)
+  }
+  return next
+}
+
+export function build() {
   const env = {...process.env, PUBLICATION_STAGE:'1', CONTENT_MODE:'off', NEXT_TELEMETRY_DISABLED:'1'}
   for (const k of Object.keys(env)) if (k.startsWith('NOTION_')) delete env[k]
   const run = spawnSync(process.execPath, ['scripts/preview.mjs'], {env, stdio:'inherit'})
   if (run.status !== 0) throw Error('Preview failed. Public snapshot unchanged.')
 }
 
-function verify(snapshot) {
+export function verify(snapshot) {
   const out = f => readFileSync('out/' + f, 'utf8')
   const archive = out('articles/index.html'), rss = out('feed.xml'), map = out('sitemap.xml')
   for (const a of snapshot.articles) {
@@ -85,13 +148,9 @@ export async function operate(args, env = process.env, request = fetch) {
     let next
     if (command === 'sync') {
       if (ref === '--all') {
-        const events = await readAllPages(env, (...params) => { calls++; return request(...params) })
-        const known = new Set([...current.articles.map(a => a.slug), ...current.withdrawn])
-        next = current
-        for (const event of events) {
-          if (event.action === 'withdraw' && !known.has(event.slug)) continue
-          next = plan(next, event)
-        }
+        const pages = await readAllPages(env, (...params) => { calls++; return request(...params) })
+        const {events} = auditPages(current, pages)
+        next = applyEvents(current, events)
         slug = null
         outcome = 'unchanged'
       } else {
