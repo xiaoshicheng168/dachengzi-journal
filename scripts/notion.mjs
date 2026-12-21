@@ -135,7 +135,10 @@ export async function readAllPages(env, request = fetch) {
     const syncState = p.同步状态?.select?.name ?? ''
     const syncNote = plain(p.同步说明?.rich_text ?? [])
     const entry = {slug, pageId, review, publishState, syncState, syncNote}
-    if (publishState === '已发布' && review === '已审核') {
+    // 网站发布状态=已发布（含 待审核/已审核）都读正文计算指纹，供状态机区分：
+    // 已发布+待审核+指纹变化 → 写回待同步/pending（不改审核状态），一次审核即可上线；
+    // 草稿/撤下不读正文，不影响性能。
+    if (publishState === '已发布') {
       const article = await readBody(p, pageId, list)
       entry.article = article
       entry.fingerprint = contentFingerprint(article, {

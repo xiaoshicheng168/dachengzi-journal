@@ -75,6 +75,11 @@ export function auditPages(current, pages) {
     同步状态:{select:{name:'待同步'}},
     同步说明:{rich_text:[{type:'text', text:{content:'pending:' + fingerprint}}]}
   })
+  // 已发布+待审核+指纹变化时：只写待同步/pending，不改审核状态（用户已手动设待审核）
+  const pendingSyncProps = fingerprint => ({
+    同步状态:{select:{name:'待同步'}},
+    同步说明:{rich_text:[{type:'text', text:{content:'pending:' + fingerprint}}]}
+  })
   for (const page of pages) {
     const {slug, pageId, review, publishState, syncState, syncNote, article, fingerprint} = page
     if (publishState === '已撤下') {
@@ -84,10 +89,24 @@ export function auditPages(current, pages) {
       }
       continue
     }
-    if (publishState !== '已发布' || review !== '已审核') {
+    // 草稿（非已发布）→ hold，不读正文不写回
+    if (publishState !== '已发布') {
       events.push({action:'hold', slug})
       continue
     }
+    // 已发布 + 待审核（非已审核）：一次审核即可上线的关键分支
+    //   slug 在快照 + 指纹变化 → hold 不改快照，写回 待同步+pending（不改审核状态，因已是待审核）
+    //   指纹相同 / 新文章 → hold，不写回
+    if (review !== '已审核') {
+      if (fp.has(slug) && fingerprint !== fp.get(slug)) {
+        events.push({action:'hold', slug})
+        writebacks.push({pageId, slug, properties: pendingSyncProps(fingerprint)})
+      } else {
+        events.push({action:'hold', slug})
+      }
+      continue
+    }
+    // 已发布 + 已审核（原有逻辑）
     if (!fp.has(slug)) {
       events.push({action:'publish', slug, article, pageId})
       continue

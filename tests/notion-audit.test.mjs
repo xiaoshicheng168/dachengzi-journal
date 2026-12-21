@@ -133,3 +133,45 @@ test('唯一标识缺省 site:<slug> 与显式一致，内容不变仍 unchanged
   const a = art('a', 'v1')
   assert.equal(contentFingerprint(a), contentFingerprint(a, {唯一标识: 'site:a'}))
 })
+
+// —— A1→A2 一次审核即可上线 ——
+test('① 改文+手工设待审核 → hold + 写回待同步/pending，不改审核状态', () => {
+  const v1 = art('a', 'v1'), v2 = art('a', 'v2 changed')
+  const {events, writebacks} = auditPages(snap([v1]),
+    [page('a', {review: '待审核', article: v2})])
+  assert.deepEqual(events.map(e => e.action), ['hold'])
+  assert.equal(writebacks.length, 1)
+  assert.deepEqual(writebacks[0].properties, {
+    同步状态: sel('待同步'),
+    同步说明: note('pending:' + contentFingerprint(v2))
+  })
+  assert.equal(writebacks[0].properties.审核状态, undefined)  // 不改审核状态
+})
+
+test('② 随后设已审核+已发布 → 同一 sync 周期直接 publish', () => {
+  const v1 = art('a', 'v1'), v2 = art('a', 'v2 changed')
+  const {events, writebacks} = auditPages(snap([v1]),
+    [page('a', {review: '已审核', syncState: '待同步', syncNote: 'pending:' + contentFingerprint(v2), article: v2})])
+  assert.deepEqual(events.map(e => e.action), ['publish'])
+  assert.equal(writebacks.length, 0)
+})
+
+test('③ 待审核期间再次改文 → pending 更新且不发布', () => {
+  const v1 = art('a', 'v1'), v2 = art('a', 'v2'), v3 = art('a', 'v3 edited again')
+  const {events, writebacks} = auditPages(snap([v1]),
+    [page('a', {review: '待审核', syncState: '待同步', syncNote: 'pending:' + contentFingerprint(v2), article: v3})])
+  assert.deepEqual(events.map(e => e.action), ['hold'])
+  assert.equal(writebacks.length, 1)
+  assert.deepEqual(writebacks[0].properties, {
+    同步状态: sel('待同步'),
+    同步说明: note('pending:' + contentFingerprint(v3))
+  })
+})
+
+test('④ 已发布待审核但指纹未变 → 只 hold，不写回', () => {
+  const v1 = art('a', 'v1')
+  const {events, writebacks} = auditPages(snap([v1]),
+    [page('a', {review: '待审核', article: v1})])
+  assert.deepEqual(events.map(e => e.action), ['hold'])
+  assert.equal(writebacks.length, 0)
+})
