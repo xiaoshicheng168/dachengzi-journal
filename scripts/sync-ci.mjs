@@ -54,6 +54,16 @@ export async function syncAll({env = process.env, request = fetch, buildFn = bui
       result.changed = false
       result.buildFailed = true
       result.error = err.message
+      // 构建/校验失败：向本次受影响页面（待发布/待撤下）回写 同步状态=失败 + 阶段原因。
+      // 不覆盖线上快照（上面未写 filePath）；回写失败仅记录警告，不阻塞失败即停。
+      if (writebackFn) {
+        const props = {同步状态: {select: {name: '失败'}},
+          同步说明: {rich_text: [{type: 'text', text: {content: 'build/verify: ' + err.message}}]}}
+        for (const item of [...publishes, ...withdraws]) {
+          try { await writebackFn(item.pageId, props) }
+          catch (e) { result.writebackErrors.push({slug: item.slug, error: e.message}) }
+        }
+      }
       return result
     }
     writeFileSync(filePath, json(next), {mode: 0o644})  // 校验通过才写快照
