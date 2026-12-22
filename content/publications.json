@@ -146,52 +146,6 @@
       ]
     },
     {
-      "slug": "pharma-review-with-ai",
-      "title": "医药人最该复盘的，不是今天拜访了谁",
-      "summary": "复盘不是重写一遍行程，而是留下观察、判断和下一次验证。",
-      "category": "医药实践",
-      "module": "pharma-orange",
-      "type": "method",
-      "tags": [],
-      "date": "2026.07.01",
-      "cover": "",
-      "readingTime": "5 MIN READ",
-      "sections": [
-        {
-          "kind": "paragraph",
-          "text": "很多时候，一天结束，我们记下了时间、对象和做过的事。看起来很完整，第二天再看，却还是不知道下一步做什么。"
-        },
-        {
-          "kind": "paragraph",
-          "text": "因为那只是记录，还不是复盘。"
-        },
-        {
-          "kind": "heading_2",
-          "text": "复盘时，我只让 AI 追问三件事"
-        },
-        {
-          "kind": "paragraph",
-          "text": "第一，我今天真正观察到了什么？"
-        },
-        {
-          "kind": "paragraph",
-          "text": "第二，哪些是事实，哪些只是我的解释？"
-        },
-        {
-          "kind": "paragraph",
-          "text": "第三，下一次我要验证哪个判断？"
-        },
-        {
-          "kind": "heading_2",
-          "text": "不把猜测当成事实"
-        },
-        {
-          "kind": "paragraph",
-          "text": "AI 不能替你理解客户，但它可以防止你把猜测当成事实。今天结束后，不用写完整报告。拿一条已脱敏的记录，让 AI 追问这三个问题就够了。"
-        }
-      ]
-    },
-    {
       "slug": "what-i-learned-at-cpu",
       "title": "我在药大读的，其实不是纯药学",
       "summary": "专业不是背住更多名词，而是知道如何建立地图、核对证据和承认未知。",
@@ -280,5 +234,7 @@
       ]
     }
   ],
-  "withdrawn": []
+  "withdrawn": [
+    "pharma-review-with-ai"
+  ]
 }
