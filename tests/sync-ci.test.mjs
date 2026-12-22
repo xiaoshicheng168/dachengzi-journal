@@ -165,7 +165,8 @@ test('线上通过：回写 已上线 + 最近同步时间 + 清空同步说明'
   assert.deepEqual(writes[0].props, {
     同步状态: {select: {name: '已上线'}},
     最近同步时间: {rich_text: [{type: 'text', text: {content: '2026-12-22T10:00:00Z'}}]},
-    同步说明: {rich_text: []}
+    同步说明: {rich_text: []},
+    线上网址: {url: 'https://xiaoshicheng.cn/articles/a/'}
   })
 })
 
@@ -204,7 +205,8 @@ test('recheck（无 publishes，内容未变补回写）线上通过 → 写回�
   assert.deepEqual(writes[0].props, {
     同步状态: {select: {name: '已上线'}},
     最近同步时间: {rich_text: [{type: 'text', text: {content: '2026-12-22T10:00:00Z'}}]},
-    同步说明: {rich_text: []}
+    同步说明: {rich_text: []},
+    线上网址: {url: 'https://xiaoshicheng.cn/articles/a/'}
   })
 })
 
@@ -295,6 +297,7 @@ test('部署失败 + 仅撤下 → withdraws 也写失败阶段', async () => {
   assert.equal(writes[0].id, 'id-w')
   assert.equal(writes[0].props.同步状态.select.name, '失败')
   assert.ok(writes[0].props.同步说明.rich_text[0].text.content.includes('deploy'))
+  assert.equal(writes[0].props.线上网址, undefined)   // 部署失败不写线上网址，保留原值
 })
 
 test('shouldWriteback：NOTION_TOKEN 存在即默认启用，SYNC_WRITEBACK=0 显式禁用', () => {
@@ -375,6 +378,7 @@ test('撤下校验：URL 404 + 无残留 → 回写已上线', async () => {
   assert.equal(results[0].ok, true)
   assert.equal(results[0].withdrawn, true)
   assert.equal(writes[0].props.同步状态.select.name, '已上线')
+  assert.equal(writes[0].props.线上网址.url, null)   // 撤下成功清空线上网址
 })
 
 test('撤下残留：URL 仍 live → 回写失败', async () => {
@@ -386,4 +390,5 @@ test('撤下残留：URL 仍 live → 回写失败', async () => {
   })
   assert.equal(results[0].ok, false)
   assert.equal(writes[0].props.同步状态.select.name, '失败')
+  assert.equal(writes[0].props.线上网址, undefined)   // 撤下失败保留原网址，不写该字段
 })

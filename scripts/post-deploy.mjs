@@ -9,6 +9,9 @@
 // 失败回写：同步状态=失败 + 同步说明（原因）。deploy 非 success 时跳过线上实测，直接回写部署失败阶段。
 // 仅对本次有变化的页面回写；无变化轮次不调用本脚本。
 
+// 正式站点常量：回写「线上网址」固定用正式域名，绝不用 baseUrl（baseUrl 可能是 Vercel 预览域名）。
+const SITE_URL = 'https://xiaoshicheng.cn'
+
 function decodeHtml(text) {
   return text
     .replace(/<[^>]*>/g, ' ')
@@ -22,12 +25,14 @@ export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdra
   fetchFn = fetch, now = () => new Date().toISOString(), maxRetries = 20, retryDelayMs = 30000,
   retryWait = ms => new Promise(r => setTimeout(r, ms)), deploy = null}) {
   const results = []
-  const writeOk = async (pageId, ok, error, nowTime) => {
+  const writeOk = async (pageId, ok, error, nowTime, urlValue) => {
     const props = ok
       ? {
           同步状态: {select: {name: '已上线'}},
           最近同步时间: {rich_text: [{type: 'text', text: {content: nowTime}}]},
-          同步说明: {rich_text: []}   // 成功清空旧 pending 说明
+          同步说明: {rich_text: []},   // 成功清空旧 pending 说明
+          // 线上网址：发布/recheck 成功写正式网址，撤下成功清空(null)；失败(urlValue=undefined)不写该字段，保留原值。
+          ...(urlValue !== undefined ? {线上网址: {url: urlValue}} : {})
         }
       : {
           同步状态: {select: {name: '失败'}},
@@ -84,7 +89,7 @@ export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdra
         if (attempt < maxRetries) await retryWait(retryDelayMs)
       }
     }
-    const writebackError = await writeOk(pub.pageId, ok, error, now())
+    const writebackError = await writeOk(pub.pageId, ok, error, now(), SITE_URL + '/articles/' + pub.slug + '/')
     results.push({slug: pub.slug, ok, error, writebackError})
   }
 
@@ -112,7 +117,7 @@ export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdra
         if (attempt < maxRetries) await retryWait(retryDelayMs)
       }
     }
-    const writebackError = await writeOk(wd.pageId, ok, error, now())
+    const writebackError = await writeOk(wd.pageId, ok, error, now(), null)
     results.push({slug: wd.slug, ok, error, writebackError, withdrawn: true})
   }
 

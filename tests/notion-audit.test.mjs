@@ -122,6 +122,13 @@ test('回写字段不进内容指纹：改同步状态/说明不改变指纹', (
   assert.equal(contentFingerprint(withBackfill), f1)
 })
 
+test('线上网址字段不进内容指纹：附加该字段指纹不变', () => {
+  const a = art('a', 'same body')
+  const f1 = contentFingerprint(a)
+  const withUrl = {...a, 线上网址: 'https://xiaoshicheng.cn/articles/a/'}
+  assert.equal(contentFingerprint(withUrl), f1)
+})
+
 test('applyEvents 跳过 unchanged 且 withdraw 只对已知 slug 生效', () => {
   const cur = snap([art('a', 'v1')])
   const next = applyEvents(cur, [
