@@ -75,6 +75,27 @@ test('构建前失败：不写快照、不提交（文件保持原样）', async
   rmSync(dir, {recursive: true, force: true})
 })
 
+test('构建失败 → 向受影响页面回写 同步状态=失败 + build/verify 阶段（E 缺口修复）', async () => {
+  const {dir, file} = tmpFile()
+  writeFileSync(file, snap('v1'))
+  const calls = []
+  const result = await syncAll({
+    env, file,
+    request: mockNotion([makeRow('a', {body: 'v2 reviewed', syncState: '待同步'})]),
+    buildFn: () => { throw Error('build failed') },
+    verifyFn: () => {},
+    writebackFn: async (id, props) => { calls.push({id, props}) }
+  })
+  assert.equal(result.buildFailed, true)
+  assert.equal(result.changed, false)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].id, 'ida')
+  assert.equal(calls[0].props.同步状态.select.name, '失败')
+  assert.ok(calls[0].props.同步说明.rich_text[0].text.content.startsWith('build/verify:'))
+  assert.equal(readFileSync(file, 'utf8'), snap('v1'))  // 仍不覆盖线上快照
+  rmSync(dir, {recursive: true, force: true})
+})
+
 test('构建通过：写快照（changed=true）', async () => {
   const {dir, file} = tmpFile()
   writeFileSync(file, snap('v1'))
