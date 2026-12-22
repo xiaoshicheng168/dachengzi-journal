@@ -18,7 +18,7 @@ function decodeHtml(text) {
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
 }
 
-export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdraws = [], writebackFn,
+export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdraws = [], rechecks = [], writebackFn,
   fetchFn = fetch, now = () => new Date().toISOString(), maxRetries = 20, retryDelayMs = 30000,
   retryWait = ms => new Promise(r => setTimeout(r, ms)), deploy = null}) {
   const results = []
@@ -55,8 +55,8 @@ export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdra
     return results
   }
 
-  // —— 发布：有限重试覆盖 CDN 缓存窗口，并校验正文标记 ——
-  for (const pub of publishes) {
+  // —— 发布 + recheck（结构相同，均为线上实测）：有限重试覆盖 CDN 缓存窗口，并校验正文标记 ——
+  for (const pub of [...publishes, ...rechecks]) {
     const url = baseUrl + '/articles/' + pub.slug + '/'
     let ok = false, error = null
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -65,8 +65,10 @@ export async function verifyOnlineAndWriteback({baseUrl, publishes = [], withdra
         const res = await fetchFn(url)
         if (!res.ok) throw Error('HTTP ' + res.status)
         const html = await res.text()
+        // share-launch 是 HTML class 属性，须在原始 HTML 上检查（decodeHtml 会剥掉所有标签，class 属性被删）
+        if (!html.includes('share-launch')) throw Error('content mismatch: share-launch')
         const decoded = decodeHtml(html)
-        const checks = [pub.title, pub.summary, 'share-launch']
+        const checks = [pub.title, pub.summary]
         if (pub.bodyMarker) checks.push(pub.bodyMarker)   // 正文标记（去标签解码后）
         const missing = checks.filter(s => !decoded.includes(s))
         if (missing.length) throw Error('content mismatch: ' + missing.map(s => s.slice(0, 30)).join(', '))
@@ -123,8 +125,9 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   const baseUrl = process.env.SITE_URL || 'https://xiaoshicheng.cn'
   const publishes = input.publishes || []
   const withdraws = input.withdraws || []
-  if (!publishes.length && !withdraws.length) { console.log('no publishes/withdraws'); process.exit(0) }
-  verifyOnlineAndWriteback({baseUrl, publishes, withdraws, deploy: input.deploy || null,
+  const rechecks = input.rechecks || []
+  if (!publishes.length && !withdraws.length && !rechecks.length) { console.log('no publishes/withdraws/rechecks'); process.exit(0) }
+  verifyOnlineAndWriteback({baseUrl, publishes, withdraws, rechecks, deploy: input.deploy || null,
     writebackFn: (id, props) => writePageProperties(process.env, id, props)})
     .then(r => {
       console.log(JSON.stringify(r, null, 2))

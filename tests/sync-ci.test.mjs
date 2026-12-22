@@ -105,6 +105,25 @@ test('无变化：不产生写回、不构建、不提交', async () => {
   rmSync(dir, {recursive: true, force: true})
 })
 
+test('无变化 + 同步状态空 → changed=false 且输出 rechecks（不构建不提交）', async () => {
+  const {dir, file} = tmpFile()
+  writeFileSync(file, snap('v1'))
+  let built = false
+  const result = await syncAll({
+    env, file,
+    request: mockNotion([makeRow('a', {body: 'v1', syncState: ''})]),
+    buildFn: () => { built = true }, verifyFn: () => {},
+    writebackFn: async () => {}
+  })
+  assert.equal(result.changed, false)
+  assert.equal(built, false)
+  assert.equal(result.rechecks.length, 1)
+  assert.equal(result.rechecks[0].slug, 'a')
+  assert.equal(result.rechecks[0].pageId, 'ida')
+  assert.equal(readFileSync(file, 'utf8'), snap('v1'))  // 快照不变
+  rmSync(dir, {recursive: true, force: true})
+})
+
 test('未经审核修改：sync 阶段回写待审核+待同步（写入写回函数）', async () => {
   const {dir, file} = tmpFile()
   writeFileSync(file, snap('v1'))
@@ -126,7 +145,7 @@ test('未经审核修改：sync 阶段回写待审核+待同步（写入写回�
 // —— 部署后线上实测 + 回写（S4 三段成功口径，注入 maxRetries=0 避免真实等待） ——
 
 const pub = {slug: 'a', pageId: 'id-a', title: 'T a', summary: 'S a', bodyMarker: '正文末段标记XYZ'}
-const okHtml = `<html><title>T a</title><body>S a <button>share-launch</button><p>正文末段标记XYZ</p></body></html>`
+const okHtml = `<html><title>T a</title><body>S a <button class="share-launch">分享</button><p>正文末段标记XYZ</p></body></html>`
 const noRetry = {maxRetries: 0, retryWait: () => Promise.resolve()}
 
 test('线上通过：回写 已上线 + 最近同步时间 + 清空同步说明', async () => {
@@ -150,9 +169,60 @@ test('线上通过：回写 已上线 + 最近同步时间 + 清空同步说明'
   })
 })
 
+test('缺少 share-launch class → 失败（真实页面该 class 必须存在）', async () => {
+  const writes = []
+  const noShare = `<html><title>T a</title><body>S a <p>正文末段标记XYZ</p></body></html>`
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', publishes: [pub], ...noRetry,
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => ({
+      ok: true,
+      text: async () => url.includes('/articles/') ? noShare
+        : (url.includes('feed.xml') ? 'https://x.test/articles/a/' : 'https://x.test/articles/a/')
+    })
+  })
+  assert.equal(results[0].ok, false)
+  assert.equal(writes[0].props.同步状态.select.name, '失败')
+  assert.ok(writes[0].props.同步说明.rich_text[0].text.content.includes('share-launch'))
+})
+
+test('recheck（无 publishes，内容未变补回写）线上通过 → 写回已上线', async () => {
+  const writes = []
+  const recheck = {slug: 'a', pageId: 'id-a', title: 'T a', summary: 'S a', bodyMarker: '正文末段标记XYZ'}
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', rechecks: [recheck], ...noRetry,
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async (url) => ({
+      ok: true,
+      text: async () => url.includes('/articles/') ? okHtml
+        : (url.includes('feed.xml') ? 'https://x.test/articles/a/' : 'https://x.test/articles/a/')
+    }),
+    now: () => '2026-12-22T10:00:00Z'
+  })
+  assert.equal(results[0].ok, true)
+  assert.equal(writes.length, 1)
+  assert.deepEqual(writes[0].props, {
+    同步状态: {select: {name: '已上线'}},
+    最近同步时间: {rich_text: [{type: 'text', text: {content: '2026-12-22T10:00:00Z'}}]},
+    同步说明: {rich_text: []}
+  })
+})
+
+test('recheck 失败 → 写回失败', async () => {
+  const writes = []
+  const recheck = {slug: 'a', pageId: 'id-a', title: 'T a', summary: 'S a', bodyMarker: '正文末段标记XYZ'}
+  const results = await verifyOnlineAndWriteback({
+    baseUrl: 'https://x.test', rechecks: [recheck], ...noRetry,
+    writebackFn: async (id, props) => { writes.push({id, props}) },
+    fetchFn: async () => ({ok: false, text: async () => ''})
+  })
+  assert.equal(results[0].ok, false)
+  assert.equal(writes[0].props.同步状态.select.name, '失败')
+})
+
 test('正文不同（标题/摘要同但 bodyMarker 缺失）→ 失败，不写已上线', async () => {
   const writes = []
-  const stale = `<html><title>T a</title><body>S a <button>share-launch</button><p>旧正文内容</p></body></html>`
+  const stale = `<html><title>T a</title><body>S a <button class="share-launch">分享</button><p>旧正文内容</p></body></html>`
   const results = await verifyOnlineAndWriteback({
     baseUrl: 'https://x.test', publishes: [pub], ...noRetry,
     writebackFn: async (id, props) => { writes.push({id, props}) },
@@ -169,7 +239,7 @@ test('正文不同（标题/摘要同但 bodyMarker 缺失）→ 失败，不写
 
 test('正文标记含 HTML 转义后仍可匹配（解码后校验）', async () => {
   const writes = []
-  const escHtml = `<html><title>T a</title><body>S a <button>share-launch</button><p>正文&lt;末段&gt;标记XYZ</p></body></html>`
+  const escHtml = `<html><title>T a</title><body>S a <button class="share-launch">分享</button><p>正文&lt;末段&gt;标记XYZ</p></body></html>`
   const p2 = {...pub, bodyMarker: '正文<末段>标记XYZ'}
   const results = await verifyOnlineAndWriteback({
     baseUrl: 'https://x.test', publishes: [p2], ...noRetry,
@@ -185,7 +255,7 @@ test('正文标记含 HTML 转义后仍可匹配（解码后校验）', async ()
 
 test('正文标记含数字实体 &#x27; 与 &#39; 也能匹配', async () => {
   const writes = []
-  const numHtml = `<html><title>T a</title><body>S a <button>share-launch</button><p>It&#x27;s 甲&#39;乙 &amp; 丙</p></body></html>`
+  const numHtml = `<html><title>T a</title><body>S a <button class="share-launch">分享</button><p>It&#x27;s 甲&#39;乙 &amp; 丙</p></body></html>`
   const p2 = {...pub, bodyMarker: "It's 甲'乙 & 丙"}
   const results = await verifyOnlineAndWriteback({
     baseUrl: 'https://x.test', publishes: [p2], ...noRetry,

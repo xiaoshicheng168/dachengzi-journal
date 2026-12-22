@@ -17,7 +17,7 @@ export async function syncAll({env = process.env, request = fetch, buildFn = bui
   verifyFn = verify, writebackFn = null, file: filePath = file} = {}) {
   const current = JSON.parse(readFileSync(filePath, 'utf8'))
   const pages = await readAllPages(env, request)
-  const {events, writebacks} = auditPages(current, pages)
+  const {events, writebacks, rechecks} = auditPages(current, pages)
   const next = applyEvents(current, events)
   const before = digest(current)
   const after = digest(next)
@@ -32,7 +32,7 @@ export async function syncAll({env = process.env, request = fetch, buildFn = bui
   })
   const withdraws = events.filter(e => e.action === 'withdraw').map(e => ({slug: e.slug, pageId: e.pageId}))
 
-  const result = {changed: false, before, after, publishes, publishSlugs, withdrawSlugs, withdraws, writebacks, writebackErrors: []}
+  const result = {changed: false, before, after, publishes, publishSlugs, withdrawSlugs, withdraws, rechecks, writebacks, writebackErrors: []}
 
   // sync 阶段回写（held→审核状态待审核+同步状态待同步；withdraw→审核状态待审核）。
   // 回写失败（如只读集成）记录警告，不阻塞只读同步，也不污染快照。

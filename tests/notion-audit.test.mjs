@@ -86,6 +86,30 @@ test('内容未变 → unchanged，不产生写回', () => {
   assert.equal(writebacks.length, 0)
 })
 
+test('内容未变 + 同步状态为空 → unchanged + recheck（不改快照、不写回）', () => {
+  const v1 = art('a', 'v1')
+  const {events, writebacks, rechecks} = auditPages(snap([v1]),
+    [page('a', {syncState: '', article: v1})])
+  assert.deepEqual(events.map(e => e.action), ['unchanged'])
+  assert.equal(writebacks.length, 0)
+  assert.equal(rechecks.length, 1)
+  assert.deepEqual(rechecks[0], {slug: 'a', pageId: 'pa', title: 'T a', summary: 'S a', bodyMarker: 'v1'})
+})
+
+test('内容未变 + 同步状态=失败 → unchanged + recheck', () => {
+  const v1 = art('a', 'v1')
+  const {rechecks} = auditPages(snap([v1]),
+    [page('a', {syncState: '失败', article: v1})])
+  assert.equal(rechecks.length, 1)
+})
+
+test('内容未变 + 同步状态=已上线 → unchanged，无 recheck', () => {
+  const v1 = art('a', 'v1')
+  const {rechecks} = auditPages(snap([v1]),
+    [page('a', {syncState: '已上线', article: v1})])
+  assert.equal(rechecks.length, 0)
+})
+
 test('首次发布（slug 不在快照）→ publish', () => {
   const {events} = auditPages(snap([]), [page('new', {article: art('new', 'v1')})])
   assert.deepEqual(events.map(e => e.action), ['publish'])

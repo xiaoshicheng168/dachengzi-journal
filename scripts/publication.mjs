@@ -70,6 +70,7 @@ export function auditPages(current, pages) {
   const known = new Set([...current.articles.map(a => a.slug), ...current.withdrawn])
   const events = []
   const writebacks = []
+  const rechecks = []
   const pendingProps = fingerprint => ({
     审核状态:{select:{name:'待审核'}},
     同步状态:{select:{name:'待同步'}},
@@ -113,6 +114,14 @@ export function auditPages(current, pages) {
     }
     if (fingerprint === fp.get(slug)) {
       events.push({action:'unchanged', slug})
+      // 已发布+已审核+指纹匹配 但 同步状态非「已上线」（空或失败）→ recheck：
+      // 内容无变化（不提交/不构建），但线上实测可补写回「已上线」/「失败」。
+      if (syncState !== '已上线') {
+        rechecks.push({
+          slug, pageId, title: article.title, summary: article.summary,
+          bodyMarker: (article.sections?.slice(-1)[0]?.text || '').slice(0, 120)
+        })
+      }
       continue
     }
     if (syncState === '待同步') {
@@ -128,7 +137,7 @@ export function auditPages(current, pages) {
       writebacks.push({pageId, slug, properties: pendingProps(fingerprint)})
     }
   }
-  return {events, writebacks}
+  return {events, writebacks, rechecks}
 }
 
 // 应用状态机事件到快照：unchanged 跳过，withdraw 仅对已知 slug 生效。

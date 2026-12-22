@@ -46,6 +46,19 @@ jobs:
           else
             echo "No content change; skipping commit (no write-back, no deploy)."
           fi
+      - name: Verify rechecks online (no content change, no deploy)
+        if: steps.push.outputs.changed == 'false'
+        run: |
+          RECHECKS=$(node -e "const d=JSON.parse(require('fs').readFileSync('outputs/publication/sync-result.json','utf8'));process.stdout.write(String((d.rechecks||[]).length))")
+          if [ "$RECHECKS" = "0" ]; then
+            echo "no rechecks"
+          else
+            echo "rechecks=$RECHECKS; running post-deploy online verify + writeback (no Pages deploy)"
+            node scripts/post-deploy.mjs outputs/publication/sync-result.json
+          fi
+        env:
+          SITE_URL: https://xiaoshicheng.cn
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
       - name: Trigger Pages deploy and wait
         id: deploy
         if: steps.push.outputs.changed == 'true'
