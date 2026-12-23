@@ -278,6 +278,338 @@
           "text": "AI 不能替你理解客户，但它可以防止你把猜测当成事实。今天结束后，不用写完整报告。拿一条已脱敏的记录，让 AI 追问这三个问题就够了。"
         }
       ]
+    },
+    {
+      "slug": "slow-down",
+      "title": "《慢一点》",
+      "summary": "放下脚步，感受周边",
+      "category": "个人故事",
+      "module": "life-notes",
+      "type": "thinking",
+      "tags": [
+        "思考"
+      ],
+      "date": "2026.12.23",
+      "cover": "",
+      "readingTime": "5 MIN READ",
+      "sections": [
+        {
+          "kind": "paragraph",
+          "text": "各位朋友，大家好。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我想先做一个很简单的小调查。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "现在——"
+        },
+        {
+          "kind": "paragraph",
+          "text": "如果不带手机出门，你会不会有点慌？"
+        },
+        {
+          "kind": "paragraph",
+          "text": "但如果——"
+        },
+        {
+          "kind": "paragraph",
+          "text": "不带现金出门呢？"
+        },
+        {
+          "kind": "paragraph",
+          "text": "大多数时候，我们一点感觉都没有。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我们已经习惯了这样一种生活："
+        },
+        {
+          "kind": "paragraph",
+          "text": "手机在手，世界在线；"
+        },
+        {
+          "kind": "paragraph",
+          "text": "手机一没，整个人就像“掉线”了。"
+        },
+        {
+          "kind": "bulleted_list_item",
+          "text": "--"
+        },
+        {
+          "kind": "paragraph",
+          "text": "上个月的一个清晨，我出去跑步。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "本来很普通的一天，直到我跑到楼下，才发现一件事——"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我忘记带手机了。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "那一瞬间，说实话，有点慌。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "下意识摸口袋，想看时间、想开导航、想确认自己“是不是安全”。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "但就在这个时候，我发现——"
+        },
+        {
+          "kind": "paragraph",
+          "text": "兜里还有一张十块钱的现金。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "不多，但很真实。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我犹豫了一下，还是决定继续往前走。"
+        },
+        {
+          "kind": "bulleted_list_item",
+          "text": "--"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我刻意选了一个平时从没走过的方向。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "没有音乐、没有消息、没有拍照的冲动。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "走着走着，我突然意识到一件很奇怪的事："
+        },
+        {
+          "kind": "paragraph",
+          "text": "我开始真正“看”这个世界了。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我住在南海的老城区，烟火气很重。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "以前开车路过，只觉得“又堵又乱”。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "但那天，我看见一个正在规划中的物流园。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "铁皮围挡上贴满了招工启事。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "“包吃包住，月薪五千。”"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我站在那里看了很久，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "又看见下面一行小字："
+        },
+        {
+          "kind": "paragraph",
+          "text": "35 岁以下，三班倒。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "那一刻你会突然明白——"
+        },
+        {
+          "kind": "paragraph",
+          "text": "原来很多数字的背后，都是人在硬扛。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "这些东西，我以前从来没注意过。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "不是因为它们不存在，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "而是因为——我一直在低头看手机。"
+        },
+        {
+          "kind": "bulleted_list_item",
+          "text": "--"
+        },
+        {
+          "kind": "paragraph",
+          "text": "再往前走，我看到路边贴着一张旧报纸。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "不是新闻 APP，不是推送，是那种真的会被风吹起边角的纸。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "上面写着："
+        },
+        {
+          "kind": "paragraph",
+          "text": "佛山的招商引资、国际新闻、还有几条很小的社会消息。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我突然意识到："
+        },
+        {
+          "kind": "paragraph",
+          "text": "世界并没有消失，只是我平时没看它。"
+        },
+        {
+          "kind": "bulleted_list_item",
+          "text": "--"
+        },
+        {
+          "kind": "paragraph",
+          "text": "走着走着，我有点饿了。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "在一排工厂旁边，我看到一家肠粉店。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "蒸汽从铁锅里往上冒，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "老板一边摊粉，一边敲鸡蛋。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我问：“老板，多少钱？”"
+        },
+        {
+          "kind": "paragraph",
+          "text": "“四块，有肉有蛋。”"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我坐下来，什么都没刷。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "看着他把粉皮卷起来，淋酱油，撒葱花。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "第一口下去——"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我突然发现，我已经很久没有认真吃过一顿早餐了。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "不是因为不好吃，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "而是因为以前吃饭的时候，我都在看屏幕。"
+        },
+        {
+          "kind": "bulleted_list_item",
+          "text": "--"
+        },
+        {
+          "kind": "paragraph",
+          "text": "吃完肠粉，我把剩下的三块钱花完。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "十块钱，一分不剩。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "但那天，我收获的东西，远远不止十块钱。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "我走得慢了一点，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "世界却清晰了很多。"
+        },
+        {
+          "kind": "bulleted_list_item",
+          "text": "--"
+        },
+        {
+          "kind": "paragraph",
+          "text": "所以今天，我想分享的，不是"
+        },
+        {
+          "kind": "paragraph",
+          "text": "“要不要带现金”，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "也不是"
+        },
+        {
+          "kind": "paragraph",
+          "text": "“要不要放下手机”。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "而是一个更简单的提醒："
+        },
+        {
+          "kind": "paragraph",
+          "text": "当你愿意慢一点，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "世界，会重新出现。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "也许不需要一天。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "也不需要什么实验。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "哪怕只是——"
+        },
+        {
+          "kind": "paragraph",
+          "text": "一个不刷手机的早餐，"
+        },
+        {
+          "kind": "paragraph",
+          "text": "一段没有耳机的路。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "你可能会重新遇见生活。"
+        },
+        {
+          "kind": "paragraph",
+          "text": "谢谢大家。"
+        }
+      ]
     }
   ],
   "withdrawn": []
